@@ -2,7 +2,7 @@
 
 EEAI forecasts the economic effects of AI. It asks a standing panel of AI
 models, sets their forecasts beside those of human experts, and draws both on
-one page. v0.2, December 2026.
+one page. v0.3, December 2026.
 
 ## How it fits together
 
@@ -27,8 +27,9 @@ They share two things:
   that forecast does not exist, the card says "No model forecast yet" and
   still draws the past values.
 
-Today the composed instrument fills the GDP growth card. The direct instrument
-fills the other 14.
+Today the composed instrument fills 11 cards: GDP growth, unemployment,
+participation, labor productivity, TFP, the labor share and the five job
+groups. The direct instrument fills the other 6.
 
 **To add a human survey,** add a folder under `instruments/human/surveys/` with its
 `questions.json` and `answers.csv`. `human.load(survey=...)` reads it. The page
@@ -47,7 +48,7 @@ eeai/
   slots.py             which instrument fills each place on the page
   build.py             the runs -> the page
   export.py            the download (eeai-data.zip)
-  make_questions.py    the survey documents -> the two questions.json files and history.csv
+  make_questions.py    the survey documents -> the human survey's questions.json and history.csv
   instruments/
     direct/            questions.json; the prompt, the answer tools, the run, the panel's ensemble
     composed/          components.json; the workspace, the run, the simulation, the detailed forecast;
@@ -69,46 +70,76 @@ Run every command from this directory (`dashboards/eeai`).
 
 ## The direct instrument
 
-The survey's questions, in one call per model (`python3 -m eeai prompt` prints
-it), each also asked at nearer dates that FRI added (instrument
-`eeai-survey-v4`; v4 asks GDP growth by year, v3 adds the resolution rules and pins the baseline, v2 added the near dates, and v1 was the survey's own dates only, and its rows continue):
+FRI's questions about AI progress and the US economy, in one call per model
+(`python3 -m eeai prompt` prints it). The instrument is `eeai-survey-v5`.
+Rows of v1 to v4 continue where a question is unchanged:
+
+| Version | Change |
+|---|---|
+| v5 | 10 questions in the composed instrument's definitions, in place of 8 of the survey's |
+| v4 | GDP growth by year, in place of the survey's five-year question |
+| v3 | the resolution rules stated in the prompt; the baseline pinned |
+| v2 | the near dates added |
+| v1 | the survey's own dates only |
+
+The call asks:
 
 - **AI progress.** The probability of each of the survey's three scenarios for
   AI capability at the end of 2030 (slow, moderate, rapid), the relative
   importance of the five capability indicators, and two milestone probabilities
   (a household robot; reliability).
-- **Economic outcomes.** 15 questions about the US economy at the beginning of
-  2027, 2028 and 2029 (added) and of 2030 and 2050 (the survey's)
-  (GDP, labor and total factor productivity, participation, unemployment, youth
-  unemployment, three job-category shares, wealth inequality, labor share,
-  median household income, life satisfaction, AI-assisted work hours, AI
-  electricity use). Each is asked unconditionally and under each scenario; the
-  five the survey tags "uncertainty" also ask the 10th and 90th percentiles,
-  unconditionally and under rapid. 464 numbers, and a rationale per question.
-  A near date is the survey's 2030 wording with
-  its years moved back, so a five-year growth window stays five years and
-  every forecast is a later point on the charted series. Once a date has
-  passed, the panel is no longer asked about it and its last forecast stands.
-- **GDP growth, by year.** One question is FRI's own, in place of the
-  survey's. The survey asks for GDP growth annualized over five years
-  (2025–2030 and 2045–2050) only to spare the experts' time. The panel is
-  asked for growth in each year from 2026 to 2030, then the average annual
-  growth over 2031–35, 2036–40, 2041–45 and 2046–50, with the 10th and 90th
-  percentiles under every condition (`gdp_growth`). The composed instrument
-  uses the same years and definition, so its forecast and the direct one
-  compare exactly. It resolves on the year's BEA
-  growth rate (`annual_growth`); its record is the annual series, which
-  `python3 -m eeai refresh` reads whole from FRED, and a real run refuses to
-  start without it.
+- **11 outcomes the composed instrument also computes.** GDP growth,
+  labor productivity growth, TFP growth, the participation rate, the
+  unemployment rate, the labor share of GDP, and the shares of the labor force
+  employed in the BLS's five occupation groups. Each uses the composed
+  instrument's definition and years, so the direct and the detailed forecasts
+  compare exactly. Each asks the median and the 10th and 90th percentiles for
+  each year from 2026 to 2030, then for 2035, 2040, 2045 and 2050, under every
+  condition. A growth rate is year on year to 2030, then the average over the
+  five years ending in the date. A level is the year's average.
+- **6 survey questions as worded.** Youth unemployment, wealth inequality,
+  median household income, life satisfaction, AI-assisted work hours and AI
+  electricity use, at the beginning of 2027, 2028 and 2029 (added) and of 2030
+  and 2050 (the survey's). The composed instrument cannot compute them. A near
+  date is the survey's 2030 wording with its years moved back. The two the
+  survey tags "uncertainty" also ask the 10th and 90th percentiles,
+  unconditionally and under rapid.
 
-Wording, definitions and resolution sources are the survey's, verbatim
-(`eeai/make_questions.py` writes them to `instruments/direct/questions.json`).
-Where a human respondent saw a chart, the model gets the series
-(`outcomes/history.csv`). The survey's own questions are in the human
-instrument's `questions.json`: its wording and its two dates, 156 numbers. The
-human forecasts on the page answer those. Each panel question names its survey
+That is 1,344 numbers, and a rationale per question. Once a date has passed,
+the panel is no longer asked about it and its last forecast stands.
+
+Each of the 11 resolves on published data:
+
+| Question | Resolves on (FRED) | Rule |
+|---|---|---|
+| `gdp_growth` | BEA real GDP growth, `A191RL1A225NBEA` | `annual_growth` |
+| `labor_productivity_growth` | BLS nonfarm business output per hour, `OPHNFB` | `annual_index_growth`: the growth of the year's average |
+| `tfp_growth` | BLS private nonfarm business TFP growth, `MPU4910013`, plus labor composition's contribution, `MPU4910183` | `annual_growth` with `add` |
+| `participation_rate` | CPS labor force over population, `LNU01000000` / `CNP16OV` | `annual_ratio` |
+| `unemployment_rate` | CPS unemployed over labor force, `LNU03000000` / `LNU01000000` | `annual_ratio` |
+| `labor_share_gdp` | BEA compensation of employees over GDP, `COE` / `GDP` | `annual_ratio`, quarterly |
+| `jobs_<group>` | CPS employment in the group over the labor force, `LNU020322xx` / `LNU01000000` | `annual_ratio` |
+
+`annual_ratio` divides the year's average of one series by the year's average
+of another, as the BLS computes an annual rate. The CPS collected no data for
+October 2025, so 2025's averages are over 11 months (`absent` in the rule).
+TFP adds labor composition back because the composed instrument counts labor
+as hours worked, and the BLS counts an hour of more skilled work as more labor.
+The past values of these 11 are the annual series, which
+`python3 -m eeai refresh` reads from FRED from each question's
+`history_start`. A real run refuses to start without them.
+
+Each instrument owns its question file. The direct instrument's,
+`instruments/direct/questions.json`, is edited by hand. The survey's own
+questions are in the human instrument's `questions.json`: its wording and its
+two dates, 156 numbers. `eeai/make_questions.py` writes that file and
+`outcomes/history.csv` from the survey documents. The human forecasts on the
+page answer the survey's questions. Each direct question names its survey
 question (`survey_question`) and says whether it is that question as worded
 (`as_surveyed`). Only then are the human forecasts drawn beside the panel's.
+The five job questions have no one survey question. They name the survey's
+three job questions, which group jobs by industry
+(`related_survey_questions`).
 
 Not asked, by decision: Part 2 (short-term forecasts) and Part 4 (policies),
 whose dates have passed or are weeks away; the items that measure the respondent
@@ -173,28 +204,44 @@ October 2025–February 2026 fieldwork period reported in the
 In the conditional view, hovering a scenario line reveals its elicited 80%
 interval where available. Open any forecast card for all forecast tables, the question definition and rationales.
 
-**Detailed forecasts.** Real GDP growth is the first forecast the page builds
-up from parts instead of asking for it directly: each model forecasts every
-industry's real output and prices, and the composed instrument (below) computes
-GDP growth from them. Its card carries a "Detailed forecast" tag and draws the
-built-up forecast. Its dialog has five views, and a sixth once an outcome is in:
+**Detailed forecasts.** 11 cards show a forecast the page builds up from parts
+instead of asking for it directly. Each model forecasts the parts, and the
+composed instrument (below) computes the outcome from them:
 
-- **How it's built:** each industry's growth or contribution to GDP growth as
-  bars, with each model's reasoning for the industry chosen, and a diagram of
-  the computation.
+| Card | Built from |
+|---|---|
+| Real GDP growth | each industry's real output and prices |
+| Labor productivity growth, TFP growth | the same, over the private nonfarm industries (all but agriculture and government) |
+| Participation rate | each industry's employment, and the unemployed |
+| Unemployment rate | each occupation group's unemployed, and those with no previous occupation |
+| Labor share of GDP | each industry's labor share and its share of GDP |
+| The five job groups | the group's occupation groups' employment |
+
+Each card carries a "Detailed forecast" tag and draws the built-up forecast.
+Its dialog has five views, and a sixth once an outcome is in:
+
+- **How it's built:** the parts as bars, such as each industry's contribution
+  to GDP growth, with each model's reasoning for the part chosen, and a
+  diagram of the computation with each step's equation. Productivity growth
+  has one more bar, reallocation: the growth that comes from hours moving
+  between industries with different output per hour.
 - **Forecasts:** every date and condition, for the panel and each model.
 - **Direct forecast:** the panel's answer to the question asked directly,
   beside the built-up one, with the models' rationales.
-- **Human forecasts:** the built-up forecast restated for the survey's
-  five-year question, beside the experts' answers.
+- **Human forecasts:** for the three growth rates, the built-up forecast
+  restated for the survey's five-year question, beside the experts' answers.
+  For the others, the two side by side, with a note on how the survey's
+  question differs. For example, the survey asked for the unemployment rate
+  in January, not the year's average.
 - **Scenarios:** the three AI scenarios in full, and each model's probabilities.
 - **Outcomes:** once a date's outcome is recorded, the outcome beside the
   detailed forecast.
 
-The data come from `instruments/composed/forecasts.py`, from the latest composed
-run that has been simulated. Until there is one, the card says "No model
-forecast yet" and draws the past values. The direct forecast is still in the
-dialog.
+The data come from `instruments/composed/forecasts.py` (`OUTCOMES` describes
+each card), from the latest composed run that has been simulated. Until there
+is one, the card says "No model forecast yet" and draws the past values. A run
+simulated before an outcome was added gives that card no detailed forecast:
+simulate it again. The direct forecast is still in the dialog.
 
 Motion is small and optional: the modal fades in and out, the control just
 used presses in, and the forecasts (not the record or the axes) fade in when a
@@ -206,11 +253,14 @@ unconditional line). `eeai-data.zip` (`eeai/export.py`) holds the forecasts, rat
 the questions, the history and the run files. The page's "Download data"
 buttons serve it.
 
-**Deploying v0.2.** A standard deploy keeps the published page data and
-replaces only the page code. The v0.2 page code reads fields that older page
-data lacks, so deploy v0.2 the first time with `mode=publish-data`, which
-builds the page data again from the runs. The GDP growth card's past values
-appear after the next daily refresh (15:15 UTC), which reads them from FRED.
+**Deploying v0.3.** A standard deploy keeps the published page data and
+replaces only the page code. The v0.3 page code reads fields that older page
+data lacks, so deploy v0.3 the first time with `mode=publish-data`, which
+builds the page data again from the runs. Before that, simulate the published
+composed run again on the server (`python3 -m eeai simulate RUN_ID`), so it
+has the new outcomes. The new questions' past values appear after the next
+daily refresh (15:15 UTC), which reads them from FRED. Their direct forecasts
+appear after the next weekly run.
 
 ## The composed instrument
 
@@ -274,8 +324,11 @@ every top-line outcome is computed from them:
   instrument uses; its scenario probabilities are weighted the same way.
   Growth is the annual rate: year on year to 2030, then the average
   annual rate since the previous date shown.
-- **On the page.** For now, only GDP growth shows these results, as the
-  detailed forecast on its card (see "The page"). The simulation summarizes
+- **On the page.** 11 cards show these results as their detailed forecasts
+  (see "The page"). Two lists in `components.json`, under `aggregates`, say
+  which parts some outcomes cover: the private nonfarm industries, and which
+  occupation groups make up each of the BLS's five job groups. The models do
+  not see them. The simulation summarizes
   each outcome as its 5th, 10th, 25th, 50th, 75th, 90th and 95th percentiles,
   so the card's 80% ranges mean what the survey's do. The run's files are
   under `composed/` in `eeai-data.zip`. A publication refuses a run that is
@@ -290,7 +343,7 @@ python3 -m eeai run --instrument composed --smoke      # PAID: the top model onl
 python3 -m eeai run --instrument composed --model PROVIDER/ID --workspace-dir DIR   # PAID: a test of one model; keeps its files
 python3 -m eeai run --instrument composed --resume RUN_ID   # PAID: the models the run lacks, or that are incomplete
 python3 -m eeai simulate RUN_ID                        # -> the run's simulation.json (needs: pip install -e '.[composed]')
-python3 -m eeai build                                  # the page, with GDP growth's detailed forecast
+python3 -m eeai build                                  # the page, with the detailed forecasts
 ```
 
 **The 2025 record, by hand.** Download an IPUMS CPS extract (cps.ipums.org)
@@ -338,15 +391,15 @@ from the environment or the private forecaster keys file, or a raw key from the
 file named by `FRED_API_KEY_FILE`.
 
 ```bash
-python3 -m eeai replay unemployment 2024 --as-of 2024-02-01
-python3 -m eeai replay unemployment 2024 --as-of 2024-02-02
-python3 -m eeai replay gdp 2025 --as-of 2025-01-30
+python3 -m eeai replay youth_unemployment 2024 --as-of 2024-02-01
+python3 -m eeai replay youth_unemployment 2024 --as-of 2024-02-02
+python3 -m eeai replay gdp_growth 2024 --as-of 2025-01-30
 python3 -m eeai refresh
 python3 -m eeai build
 ```
 
 Replay inspects the source without storing a decision. The first two examples
-should return pending and 3.7%. GDP should round to 2.39%. Refresh retrieves
+should return pending and 6.0%. GDP growth in 2024 should be 2.8%. Refresh retrieves
 baseline observations at today's vintage, compares the last original chart
 point with the refreshed value, and atomically writes a dated CSV under
 `EEAI_RESULTS/baselines`. Original points before the overlap stay as published
@@ -355,12 +408,15 @@ The page and download share the same baseline snapshot.
 
 Each question selects a dashboard-local resolver and carries its own versioned rule.
 The FRED resolver records the earliest vintage covering every input and each
-subsequent vintage that changes the computed value. GDP and TFP compound five annual
-rates. Labor productivity uses five nonoverlapping Q4 year-over-year rates,
-the quarterly convention that best reproduces the original chart. The three
-labor-market rates use January. Employment shares combine the specified January
-payroll counts and divide by the January labor force. Labor share scales the
-Q1 index to the survey's Q1 2023 percentage. Income uses the chart's income
+subsequent vintage that changes the computed value. The 11 questions in the
+composed instrument's definitions use the rules in "The direct instrument".
+The survey's own questions, which score the human forecasts, use these: GDP
+and TFP compound five annual rates. Labor productivity uses five
+nonoverlapping Q4 year-over-year rates, the quarterly convention that best
+reproduces the original chart. The three labor-market rates use January.
+Employment shares combine the specified January payroll counts and divide by
+the January labor force. Labor share scales the Q1 index to the survey's Q1
+2023 percentage. Income uses the chart's income
 year and converts each real observation to 2023 dollars using the same vintage's
 2023 nominal-to-real ratio. Sources with rounding may introduce small differences.
 

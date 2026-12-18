@@ -1,6 +1,7 @@
 {
- "instrument": "eeai-survey-v4",
+ "instrument": "eeai-survey-v5",
  "continues": [
+  "eeai-survey-v4",
   "eeai-survey-v3",
   "eeai-survey-v2",
   "eeai-survey-v1"
@@ -173,6 +174,7 @@
     "rapid"
    ],
    "period": "year",
+   "kind": "growth",
    "preamble": null,
    "stem": "What will be the growth rate, in percent, of the real Gross Domestic Product (GDP) of the U.S.",
    "horizons": [
@@ -236,8 +238,8 @@
    "as_surveyed": false
   },
   {
-   "id": "labor_productivity",
-   "title": "Change in Labor Productivity",
+   "id": "labor_productivity_growth",
+   "title": "Labor Productivity Growth by Year",
    "short": "Labor productivity growth",
    "category": "Economic Activity",
    "unit": "% per year",
@@ -246,51 +248,81 @@
     1000
    ],
    "decimals": 1,
-   "uncertainty": false,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "growth",
    "preamble": null,
-   "stem": "What will be the annualized change, in percent, in the labor productivity of the nonfarm business sector in the U.S. between",
+   "stem": "What will be the growth rate, in percent, of labor productivity in the U.S. nonfarm business sector",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2022 and the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2023 and the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2024 and the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2025 and the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "per year on average from 2031 to 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "per year on average from 2036 to 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "per year on average from 2041 to 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2045 and the beginning of 2050?",
-     "added": false
+     "text": "per year on average from 2046 to 2050?",
+     "added": true
     }
    ],
-   "details": "Labor productivity measures how much economic value (goods and services) is produced per hour worked. The nonfarm business sector comprises private businesses and government enterprises, excluding farms, households, nonprofits, and general government.\n\nHere we ask you to estimate the annualized change in labor productivity. We can understand annualization with an example.\n\n1. Labor productivity in the U.S. increased by 0.9% between 2021 and 2022. From 2022 to 2023, it decreased by 1.4%.\n2. That means that the total change in labor productivity between 2021–2023 was a decrease of approximately 0.51%: (100% + 0.9%) * (100% - 1.4%) - 100% = -0.51%.\n3. The corresponding annualized change is approximately -0.26%, because constant change at this rate for two years would lead to the same total change of -0.51%: (100% - 0.26%)^2 - 100% = -0.52%. (The difference is due to a rounding error.)\n\nIn this question, annualized change can be calculated by the formula\n\n(labor productivity in 2030 / labor productivity in 2025)^(1/5) - 100%\n\nfor the first question, and equivalently for the second question.\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter -100% for the corresponding percentile and explain your reasoning below.\n\nThe historical data shown in the graph, as well as more information, can be found on FRED (https://fred.stlouisfed.org/series/PRS85006091) (data from the U.S. Bureau of Labor Statistics), which we will use to resolve this question. We show annualized rates over five years. For example, the point dated January 1, 2025, is the annualized change for the years 2020–2024.",
-   "history": "labor_productivity",
+   "details": "Labor productivity is real output per hour worked. The nonfarm business sector, as the U.S. Bureau of Labor Statistics (BLS) defines it, is private businesses and government enterprises. It excludes farms, private households, nonprofit institutions and general government.\n\nA year's growth rate is the percent change in the sector's labor productivity, averaged over the year, from its average over the previous year. For 2026 to 2030, give the growth rate in that single year. For 2035, 2040, 2045 and 2050, give the average annual growth rate over the five years ending in that year: the constant yearly rate that would take labor productivity from its value five years earlier to its value in that year. For 2035 that is\n\n(labor productivity in 2035 / labor productivity in 2030)^(1/5) - 100%\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter -100% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with the BLS's quarterly index of nonfarm business labor productivity on FRED (https://fred.stlouisfed.org/series/OPHNFB), averaging each year's four quarters.",
+   "history": "labor_productivity_annual",
+   "history_start": 1948,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "q4_five_year_growth",
-    "series": "PRS85006091",
+    "method": "annual_index_growth",
+    "series": "OPHNFB",
+    "frequency": "quarterly",
     "vintage": "first_complete"
    },
    "survey_question": "labor_productivity",
-   "as_surveyed": true
+   "as_surveyed": false
   },
   {
-   "id": "tfp",
-   "title": "Change in Total Factor Productivity",
+   "id": "tfp_growth",
+   "title": "Total Factor Productivity Growth by Year",
    "short": "Total factor productivity growth",
    "category": "Economic Activity",
    "unit": "% per year",
@@ -299,51 +331,81 @@
     1000
    ],
    "decimals": 1,
-   "uncertainty": false,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "growth",
    "preamble": null,
-   "stem": "What will be the annualized change, in percent, in the total factor productivity of the private nonfarm business sector in the U.S. between",
+   "stem": "What will be the growth rate, in percent, of total factor productivity (TFP) in the U.S. private nonfarm business sector, with labor input counted as hours worked,",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2022 and the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2023 and the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2024 and the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2025 and the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "per year on average from 2031 to 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "per year on average from 2036 to 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "per year on average from 2041 to 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2045 and the beginning of 2050?",
-     "added": false
+     "text": "per year on average from 2046 to 2050?",
+     "added": true
     }
    ],
-   "details": "Total factor productivity (TFP) refers to how much output can be generated with a given amount of labor and capital inputs. An increase in TFP represents a higher efficiency in converting inputs to outputs, for example, due to advancements in technology and worker knowledge. The output consists of all goods and services produced by the sector. The private nonfarm business sector comprises private businesses, excluding farms, households, nonprofits, and all government operations, including government enterprises.\n\nHere we ask you to estimate the annualized change in total factor productivity. We can understand annualization with an example.\n\n- Total factor productivity in the U.S. increased by 3.8% between 2021 and 2022. From 2022 to 2023, it decreased by 1.1%.\n- That means that the total change in labor productivity between 2021–2023 was an increase of approximately 2.66%: (100% + 3.8%) * (100% - 1.1%) - 100% = 2.66%.\n- The corresponding annualized change is approximately 1.32%, because constant change at this rate for two years would lead to the same total change of 2.66%: (100% + 1.32%)^2 - 100% = 2.66%.\n\nIn this question, annualized change can be calculated by the formula\n\n(total factor productivity in 2030 / total factor productivity in 2025)^(1/5) - 100%\n\nfor the first question, and equivalently for the second question.\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter -100% for the corresponding percentile and explain your reasoning below.\n\nThe historical data shown in the graph, as well as more information, can be found on FRED (https://fred.stlouisfed.org/series/MPU4910013#) (data from the U.S. Bureau of Labor Statistics), which we will use to resolve this question. We show annualized rates over five years. For example, the point dated January 1, 2025, is the annualized change for the years 2020–2024.",
-   "history": "tfp",
+   "details": "Total factor productivity (TFP) growth is the growth of output beyond what the growth of its inputs explains: the growth of real output minus the growth of capital input and of hours worked, each weighted by its share of the cost of production. The private nonfarm business sector, as the U.S. Bureau of Labor Statistics (BLS) defines it, is private businesses. It excludes farms, private households, nonprofit institutions and all government.\n\nThe BLS's own TFP counts labor input as hours adjusted for the mix of workers (\"labor composition\"): an hour worked by someone with more education or experience counts as more labor. This question counts every hour the same. Its TFP growth is therefore the BLS's TFP growth plus the BLS's contribution of labor composition to labor productivity.\n\nFor 2026 to 2030, give the growth rate in that single year. For 2035, 2040, 2045 and 2050, give the average annual growth rate over the five years ending in that year: the constant yearly rate that would take TFP from its value five years earlier to its value in that year. For 2035 that is\n\n(TFP in 2035 / TFP in 2030)^(1/5) - 100%\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter -100% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two annual BLS series on FRED: private nonfarm business TFP growth (https://fred.stlouisfed.org/series/MPU4910013) plus the contribution of labor composition to labor productivity (https://fred.stlouisfed.org/series/MPU4910183).",
+   "history": "tfp_annual",
+   "history_start": 1988,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "five_year_growth",
+    "method": "annual_growth",
     "series": "MPU4910013",
+    "add": "MPU4910183",
     "vintage": "first_complete"
    },
    "survey_question": "tfp",
-   "as_surveyed": true
+   "as_surveyed": false
   },
   {
-   "id": "lfpr",
-   "title": "Labor Force Participation Rate",
+   "id": "participation_rate",
+   "title": "Labor Force Participation Rate by Year",
    "short": "Labor force participation",
    "category": "Labor Markets",
    "unit": "%",
@@ -353,50 +415,84 @@
    ],
    "decimals": 1,
    "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
    "preamble": null,
-   "stem": "What will be the labor force participation rate in the U.S. at",
+   "stem": "What will be the labor force participation rate in the U.S., as an average over the year,",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2050?",
-     "added": false
+     "text": "in 2050?",
+     "added": true
     }
    ],
-   "details": "The labor force participation rate is the fraction of the civilian noninstitutional population who are in the labor force.\n\nThe civilian noninstitutional population includes all people residing in the U.S. aged 16 and above, except\n\n- active duty member of the U.S. Armed Forces\n- people confined to, or living in, institutions such as prisons and nursing homes.\n\nThe labor force includes people in the civilian noninstitutional population who are\n\n- employed\n- unemployed, and actively looking and available for work.\n\nIf you believe the question becomes invalid—for example, if the size of the civilian noninstitutional population is zero—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nFor example, the civilian labor force participation rate was 62.4% in January 2023 and 62.5% in January 2024. The historical data shown in the graph can be found on FRED (https://fred.stlouisfed.org/series/CIVPART) (data from the U.S. Bureau of Labor Statistics), which we will use to resolve this question.",
-   "history": "lfpr",
+   "details": "The labor force participation rate is the share of the civilian noninstitutional population that is in the labor force. The civilian noninstitutional population is everyone aged 16 and over living in the U.S., except active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes. The labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes.\n\nGive the average over the whole year, as the U.S. Bureau of Labor Statistics (BLS) computes it: the year's average labor force divided by its average population.\n\nIf you believe the question becomes invalid—for example, if the size of the civilian noninstitutional population is zero—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, BLS series on FRED, each averaged over the year: the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000) divided by the civilian noninstitutional population (https://fred.stlouisfed.org/series/CNP16OV). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "participation_annual",
+   "history_start": 1948,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "january",
-    "series": "CIVPART",
+    "method": "annual_ratio",
+    "numerator": "LNU01000000",
+    "denominator": "CNP16OV",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
+    ],
     "vintage": "first_complete"
    },
    "survey_question": "lfpr",
-   "as_surveyed": true
+   "as_surveyed": false
   },
   {
-   "id": "unemployment",
-   "title": "Unemployment Rate",
+   "id": "unemployment_rate",
+   "title": "Unemployment Rate by Year",
    "short": "Unemployment rate",
    "category": "Labor Markets",
    "unit": "%",
@@ -406,46 +502,80 @@
    ],
    "decimals": 1,
    "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
    "preamble": null,
-   "stem": "What will be the unemployment rate in the U.S. at",
+   "stem": "What will be the unemployment rate in the U.S., as an average over the year,",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2050?",
-     "added": false
+     "text": "in 2050?",
+     "added": true
     }
    ],
-   "details": "The unemployment rate is defined as the fraction of people in the labor force who are unemployed—people who are not working but are actively looking for work.\n\nThe labor force includes all people aged 16 and above who are either employed or unemployed and actively looking and available for work, except\n\n- active duty member of the U.S. Armed Forces\n- people confined to, or living in, institutions such as prisons and nursing homes\n\nThis definition is sometimes called the U-3 unemployment rate. For more details on how employment is measured, see the U.S. Bureau of Labor Statistics (https://www.bls.gov/cps/definitions.htm#ur).\n\nIf you believe the question becomes invalid—for example, if no human is employed or actively looking for work—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nFor example, the unemployment rate in the U.S. was 3.5% in January 2023 and 3.7% in January 2024. The historical data shown in the graph can be found on FRED (https://fred.stlouisfed.org/series/UNRATE#) (data from the U.S. Bureau of Labor Statistics), which we will use to resolve this question.",
-   "history": "unemployment",
+   "details": "The unemployment rate is the share of the labor force that is unemployed: people aged 16 and over who are not working, are available for work, and have looked for work in the past four weeks. The labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes. This is the rate the U.S. Bureau of Labor Statistics (BLS) publishes from the Current Population Survey (CPS), sometimes called the U-3 rate.\n\nGive the average over the whole year, as the BLS computes it: the year's average number of unemployed people divided by its average labor force.\n\nIf you believe the question becomes invalid—for example, if no human is employed or actively looking for work—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, BLS series on FRED, each averaged over the year: the unemployment level (https://fred.stlouisfed.org/series/LNU03000000) divided by the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "unemployment_annual",
+   "history_start": 1948,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "january",
-    "series": "UNRATE",
+    "method": "annual_ratio",
+    "numerator": "LNU03000000",
+    "denominator": "LNU01000000",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
+    ],
     "vintage": "first_complete"
    },
    "survey_question": "unemployment",
-   "as_surveyed": true
+   "as_surveyed": false
   },
   {
    "id": "youth_unemployment",
@@ -501,9 +631,9 @@
    "as_surveyed": true
   },
   {
-   "id": "jobs_business_analytical",
-   "title": "Share of Business and Analytical Jobs",
-   "short": "Business and analytical jobs",
+   "id": "jobs_management_professional",
+   "title": "Share of Management, Business, Science and Arts Jobs",
+   "short": "Management, business, science and arts jobs",
    "category": "Labor Markets",
    "unit": "% of labor force",
    "bounds": [
@@ -511,57 +641,91 @@
     100
    ],
    "decimals": 1,
-   "uncertainty": false,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
    "preamble": null,
-   "stem": "What fraction of the labor force will be in business and analytical occupations in the U.S. at",
+   "stem": "What share of the U.S. labor force will be employed in management, business, science and arts occupations, as an average over the year,",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2050?",
-     "added": false
+     "text": "in 2050?",
+     "added": true
     }
    ],
-   "details": "For the purposes of this question, [business and analytical/skilled trade and industrial/care and service] occupations are the occupations within\n\n- business and analytical occupations: the following “supersectors” in the private, service-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS):\n  - Information\n  - Financial Activities\n  - Professional and Business Services\n- skilled trade and industrial occupations: the private, goods-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS). These include the following “supersectors”:\n  - Natural Resources and Mining\n  - Construction\n  - Manufacturing\n- care and service occupations: the following “supersectors” in the private, service-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS):\n  - Trade, Transportation, and Utilities\n  - (Private) Education and Health Services\n  - Leisure and Hospitality\n  - Other Services\n\nFor more details on how the BLS defines these “supersectors”, see this article (https://www.bls.gov/sae/additional-resources/naics-supersectors-for-ces-program.htm). If the definitions change, we will follow the standards adopted by the BLS. We use seasonally adjusted (https://www.bls.gov/sae/seasonal-adjustment/) data.\n\nHere we ask you to estimate how the number of these jobs changes as a fraction of the size of the labor force. We can understand this question through an example:\n\n- In January 2024, there were roughly\n  - 34.8 million employees in business and analytical occupations (as defined above).\n  - 21.6 million employees in skilled trade and industrial occupations (as defined above).\n  - 77.5 million employees in care and service occupations (as defined above).\n- In the same month, the size of the labor force was roughly 167.3 million individuals.\n- Therefore,\n  - 34.8/167.3 = 20.8% of the labor force worked in business and analytical occupations.\n  - 21.6/167.3 = 12.9% of the labor force worked in skilled trade and industrial occupations.\n  - 77.5/167.3 = 46.3% of the labor force worked in care and service occupations.\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nThe historical data shown in the graph have been calculated using data found on FRED (employees within industries (https://fred.stlouisfed.org/release/tables?rid=50&eid=4881), size of the labor force (https://fred.stlouisfed.org/series/CLF16OV); data from the BLS). We will use these sources to resolve this question.",
-   "history": "whitecollar",
+   "details": "Occupations follow the major groups of the Standard Occupational Classification (SOC), grouped as the U.S. Bureau of Labor Statistics (BLS) groups them in the Current Population Survey (CPS). A person counts in the occupation of their main job, whatever industry they work in. This group is SOC major groups 11 to 29: management; business and financial operations; computer and mathematical; architecture and engineering; life, physical and social science; community and social service; legal; educational instruction and library; arts, design, entertainment, sports and media; and healthcare practitioners and technical occupations. The BLS also calls this group \"management, professional, and related occupations\".\n\nThe labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes.\n\nGive the year's average number of people employed in this group divided by its average labor force, as a percent.\n\nIf you believe the question becomes invalid—for example, if no human is employed—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, CPS series on FRED, each averaged over the year: employment in this group (https://fred.stlouisfed.org/series/LNU02032201) divided by the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "jobs_management_professional",
+   "history_start": 2011,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "employment_share",
-    "numerators": [
-     "USINFO",
-     "USFIRE",
-     "USPBS"
+    "method": "annual_ratio",
+    "numerator": "LNU02032201",
+    "denominator": "LNU01000000",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
     ],
-    "denominator": "CLF16OV",
     "vintage": "first_complete"
    },
-   "survey_question": "jobs_business_analytical",
-   "as_surveyed": true
+   "survey_question": null,
+   "as_surveyed": false,
+   "related_survey_questions": [
+    "jobs_business_analytical",
+    "jobs_skilled_trade_industrial",
+    "jobs_care_service"
+   ]
   },
   {
-   "id": "jobs_skilled_trade_industrial",
-   "title": "Share of Skilled Trade and Industrial Jobs",
-   "short": "Skilled trade and industrial jobs",
+   "id": "jobs_service",
+   "title": "Share of Service Jobs",
+   "short": "Service jobs",
    "category": "Labor Markets",
    "unit": "% of labor force",
    "bounds": [
@@ -569,55 +733,91 @@
     100
    ],
    "decimals": 1,
-   "uncertainty": false,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
    "preamble": null,
-   "stem": "What fraction of the labor force will be in skilled trade and industrial occupations in the U.S. at",
+   "stem": "What share of the U.S. labor force will be employed in service occupations, as an average over the year,",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2050?",
-     "added": false
+     "text": "in 2050?",
+     "added": true
     }
    ],
-   "details": "For the purposes of this question, [business and analytical/skilled trade and industrial/care and service] occupations are the occupations within\n\n- business and analytical occupations: the following “supersectors” in the private, service-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS):\n  - Information\n  - Financial Activities\n  - Professional and Business Services\n- skilled trade and industrial occupations: the private, goods-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS). These include the following “supersectors”:\n  - Natural Resources and Mining\n  - Construction\n  - Manufacturing\n- care and service occupations: the following “supersectors” in the private, service-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS):\n  - Trade, Transportation, and Utilities\n  - (Private) Education and Health Services\n  - Leisure and Hospitality\n  - Other Services\n\nFor more details on how the BLS defines these “supersectors”, see this article (https://www.bls.gov/sae/additional-resources/naics-supersectors-for-ces-program.htm). If the definitions change, we will follow the standards adopted by the BLS. We use seasonally adjusted (https://www.bls.gov/sae/seasonal-adjustment/) data.\n\nHere we ask you to estimate how the number of these jobs changes as a fraction of the size of the labor force. We can understand this question through an example:\n\n- In January 2024, there were roughly\n  - 34.8 million employees in business and analytical occupations (as defined above).\n  - 21.6 million employees in skilled trade and industrial occupations (as defined above).\n  - 77.5 million employees in care and service occupations (as defined above).\n- In the same month, the size of the labor force was roughly 167.3 million individuals.\n- Therefore,\n  - 34.8/167.3 = 20.8% of the labor force worked in business and analytical occupations.\n  - 21.6/167.3 = 12.9% of the labor force worked in skilled trade and industrial occupations.\n  - 77.5/167.3 = 46.3% of the labor force worked in care and service occupations.\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nThe historical data shown in the graph have been calculated using data found on FRED (employees within industries (https://fred.stlouisfed.org/release/tables?rid=50&eid=4881), size of the labor force (https://fred.stlouisfed.org/series/CLF16OV); data from the BLS). We will use these sources to resolve this question.",
-   "history": "bluecollar",
+   "details": "Occupations follow the major groups of the Standard Occupational Classification (SOC), grouped as the U.S. Bureau of Labor Statistics (BLS) groups them in the Current Population Survey (CPS). A person counts in the occupation of their main job, whatever industry they work in. This group is SOC major groups 31 to 39: healthcare support; protective service; food preparation and serving; building and grounds cleaning and maintenance; and personal care and service.\n\nThe labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes.\n\nGive the year's average number of people employed in this group divided by its average labor force, as a percent.\n\nIf you believe the question becomes invalid—for example, if no human is employed—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, CPS series on FRED, each averaged over the year: employment in this group (https://fred.stlouisfed.org/series/LNU02032204) divided by the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "jobs_service",
+   "history_start": 2011,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "employment_share",
-    "numerators": [
-     "USGOOD"
+    "method": "annual_ratio",
+    "numerator": "LNU02032204",
+    "denominator": "LNU01000000",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
     ],
-    "denominator": "CLF16OV",
     "vintage": "first_complete"
    },
-   "survey_question": "jobs_skilled_trade_industrial",
-   "as_surveyed": true
+   "survey_question": null,
+   "as_surveyed": false,
+   "related_survey_questions": [
+    "jobs_business_analytical",
+    "jobs_skilled_trade_industrial",
+    "jobs_care_service"
+   ]
   },
   {
-   "id": "jobs_care_service",
-   "title": "Share of Care and Service Jobs",
-   "short": "Care and service jobs",
+   "id": "jobs_sales_office",
+   "title": "Share of Sales and Office Jobs",
+   "short": "Sales and office jobs",
    "category": "Labor Markets",
    "unit": "% of labor force",
    "bounds": [
@@ -625,53 +825,270 @@
     100
    ],
    "decimals": 1,
-   "uncertainty": false,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
    "preamble": null,
-   "stem": "What fraction of the labor force will be in care and service occupations in the U.S. at",
+   "stem": "What share of the U.S. labor force will be employed in sales and office occupations, as an average over the year,",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2050?",
-     "added": false
+     "text": "in 2050?",
+     "added": true
     }
    ],
-   "details": "For the purposes of this question, [business and analytical/skilled trade and industrial/care and service] occupations are the occupations within\n\n- business and analytical occupations: the following “supersectors” in the private, service-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS):\n  - Information\n  - Financial Activities\n  - Professional and Business Services\n- skilled trade and industrial occupations: the private, goods-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS). These include the following “supersectors”:\n  - Natural Resources and Mining\n  - Construction\n  - Manufacturing\n- care and service occupations: the following “supersectors” in the private, service-producing industries, as defined (https://www.bls.gov/news.release/empsit.t17.htm) by the Bureau of Labor Statistics (BLS):\n  - Trade, Transportation, and Utilities\n  - (Private) Education and Health Services\n  - Leisure and Hospitality\n  - Other Services\n\nFor more details on how the BLS defines these “supersectors”, see this article (https://www.bls.gov/sae/additional-resources/naics-supersectors-for-ces-program.htm). If the definitions change, we will follow the standards adopted by the BLS. We use seasonally adjusted (https://www.bls.gov/sae/seasonal-adjustment/) data.\n\nHere we ask you to estimate how the number of these jobs changes as a fraction of the size of the labor force. We can understand this question through an example:\n\n- In January 2024, there were roughly\n  - 34.8 million employees in business and analytical occupations (as defined above).\n  - 21.6 million employees in skilled trade and industrial occupations (as defined above).\n  - 77.5 million employees in care and service occupations (as defined above).\n- In the same month, the size of the labor force was roughly 167.3 million individuals.\n- Therefore,\n  - 34.8/167.3 = 20.8% of the labor force worked in business and analytical occupations.\n  - 21.6/167.3 = 12.9% of the labor force worked in skilled trade and industrial occupations.\n  - 77.5/167.3 = 46.3% of the labor force worked in care and service occupations.\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nThe historical data shown in the graph have been calculated using data found on FRED (employees within industries (https://fred.stlouisfed.org/release/tables?rid=50&eid=4881), size of the labor force (https://fred.stlouisfed.org/series/CLF16OV); data from the BLS). We will use these sources to resolve this question.",
-   "history": "pinkcollar",
+   "details": "Occupations follow the major groups of the Standard Occupational Classification (SOC), grouped as the U.S. Bureau of Labor Statistics (BLS) groups them in the Current Population Survey (CPS). A person counts in the occupation of their main job, whatever industry they work in. This group is SOC major groups 41 and 43: sales and related; and office and administrative support.\n\nThe labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes.\n\nGive the year's average number of people employed in this group divided by its average labor force, as a percent.\n\nIf you believe the question becomes invalid—for example, if no human is employed—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, CPS series on FRED, each averaged over the year: employment in this group (https://fred.stlouisfed.org/series/LNU02032205) divided by the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "jobs_sales_office",
+   "history_start": 2011,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "employment_share",
-    "numerators": [
-     "USTPU",
-     "USEHS",
-     "USLAH",
-     "USSERV"
+    "method": "annual_ratio",
+    "numerator": "LNU02032205",
+    "denominator": "LNU01000000",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
     ],
-    "denominator": "CLF16OV",
     "vintage": "first_complete"
    },
-   "survey_question": "jobs_care_service",
-   "as_surveyed": true
+   "survey_question": null,
+   "as_surveyed": false,
+   "related_survey_questions": [
+    "jobs_business_analytical",
+    "jobs_skilled_trade_industrial",
+    "jobs_care_service"
+   ]
+  },
+  {
+   "id": "jobs_construction_maintenance",
+   "title": "Share of Natural Resources, Construction and Maintenance Jobs",
+   "short": "Natural resources, construction and maintenance jobs",
+   "category": "Labor Markets",
+   "unit": "% of labor force",
+   "bounds": [
+    0,
+    100
+   ],
+   "decimals": 1,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
+   "preamble": null,
+   "stem": "What share of the U.S. labor force will be employed in natural resources, construction and maintenance occupations, as an average over the year,",
+   "horizons": [
+    {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
+     "id": "2027",
+     "text": "in 2027?",
+     "added": true
+    },
+    {
+     "id": "2028",
+     "text": "in 2028?",
+     "added": true
+    },
+    {
+     "id": "2029",
+     "text": "in 2029?",
+     "added": true
+    },
+    {
+     "id": "2030",
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
+    },
+    {
+     "id": "2050",
+     "text": "in 2050?",
+     "added": true
+    }
+   ],
+   "details": "Occupations follow the major groups of the Standard Occupational Classification (SOC), grouped as the U.S. Bureau of Labor Statistics (BLS) groups them in the Current Population Survey (CPS). A person counts in the occupation of their main job, whatever industry they work in. This group is SOC major groups 45 to 49: farming, fishing and forestry; construction and extraction; and installation, maintenance and repair.\n\nThe labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes.\n\nGive the year's average number of people employed in this group divided by its average labor force, as a percent.\n\nIf you believe the question becomes invalid—for example, if no human is employed—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, CPS series on FRED, each averaged over the year: employment in this group (https://fred.stlouisfed.org/series/LNU02032208) divided by the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "jobs_construction_maintenance",
+   "history_start": 2011,
+   "resolver": "fred",
+   "resolution": {
+    "version": 1,
+    "method": "annual_ratio",
+    "numerator": "LNU02032208",
+    "denominator": "LNU01000000",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
+    ],
+    "vintage": "first_complete"
+   },
+   "survey_question": null,
+   "as_surveyed": false,
+   "related_survey_questions": [
+    "jobs_business_analytical",
+    "jobs_skilled_trade_industrial",
+    "jobs_care_service"
+   ]
+  },
+  {
+   "id": "jobs_production_transport",
+   "title": "Share of Production, Transportation and Material Moving Jobs",
+   "short": "Production, transportation and material moving jobs",
+   "category": "Labor Markets",
+   "unit": "% of labor force",
+   "bounds": [
+    0,
+    100
+   ],
+   "decimals": 1,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
+   "preamble": null,
+   "stem": "What share of the U.S. labor force will be employed in production, transportation and material moving occupations, as an average over the year,",
+   "horizons": [
+    {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
+     "id": "2027",
+     "text": "in 2027?",
+     "added": true
+    },
+    {
+     "id": "2028",
+     "text": "in 2028?",
+     "added": true
+    },
+    {
+     "id": "2029",
+     "text": "in 2029?",
+     "added": true
+    },
+    {
+     "id": "2030",
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
+    },
+    {
+     "id": "2050",
+     "text": "in 2050?",
+     "added": true
+    }
+   ],
+   "details": "Occupations follow the major groups of the Standard Occupational Classification (SOC), grouped as the U.S. Bureau of Labor Statistics (BLS) groups them in the Current Population Survey (CPS). A person counts in the occupation of their main job, whatever industry they work in. This group is SOC major groups 51 and 53: production; and transportation and material moving.\n\nThe labor force is everyone aged 16 and over who is employed or unemployed (not working, but available for work and looking for it), excluding active-duty members of the Armed Forces and people living in institutions such as prisons and nursing homes.\n\nGive the year's average number of people employed in this group divided by its average labor force, as a percent.\n\nIf you believe the question becomes invalid—for example, if no human is employed—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two monthly, not seasonally adjusted, CPS series on FRED, each averaged over the year: employment in this group (https://fred.stlouisfed.org/series/LNU02032212) divided by the civilian labor force (https://fred.stlouisfed.org/series/LNU01000000). The CPS did not collect data for October 2025, so 2025's average is over the other 11 months.",
+   "history": "jobs_production_transport",
+   "history_start": 2011,
+   "resolver": "fred",
+   "resolution": {
+    "version": 1,
+    "method": "annual_ratio",
+    "numerator": "LNU02032212",
+    "denominator": "LNU01000000",
+    "frequency": "monthly",
+    "absent": [
+     "2025-10-01"
+    ],
+    "vintage": "first_complete"
+   },
+   "survey_question": null,
+   "as_surveyed": false,
+   "related_survey_questions": [
+    "jobs_business_analytical",
+    "jobs_skilled_trade_industrial",
+    "jobs_care_service"
+   ]
   },
   {
    "id": "wealth_inequality",
@@ -726,9 +1143,9 @@
    "as_surveyed": true
   },
   {
-   "id": "labor_share",
-   "title": "Labor Share",
-   "short": "Labor share of output",
+   "id": "labor_share_gdp",
+   "title": "Labor Share of GDP by Year",
+   "short": "Labor share of GDP",
    "category": "Economic Inequality",
    "unit": "%",
    "bounds": [
@@ -736,49 +1153,78 @@
     100
    ],
    "decimals": 1,
-   "uncertainty": false,
+   "uncertainty": true,
+   "range_scenarios": [
+    "unconditional",
+    "slow",
+    "moderate",
+    "rapid"
+   ],
+   "period": "year",
+   "kind": "level",
    "preamble": null,
-   "stem": "What will be the labor share in the nonfarm business sector in the U.S. at",
+   "stem": "What will be compensation of employees as a share of U.S. gross domestic product (GDP),",
    "horizons": [
     {
+     "id": "2026",
+     "text": "in 2026?",
+     "added": true
+    },
+    {
      "id": "2027",
-     "text": "the beginning of 2027?",
+     "text": "in 2027?",
      "added": true
     },
     {
      "id": "2028",
-     "text": "the beginning of 2028?",
+     "text": "in 2028?",
      "added": true
     },
     {
      "id": "2029",
-     "text": "the beginning of 2029?",
+     "text": "in 2029?",
      "added": true
     },
     {
      "id": "2030",
-     "text": "the beginning of 2030?",
-     "added": false
+     "text": "in 2030?",
+     "added": true
+    },
+    {
+     "id": "2035",
+     "text": "in 2035?",
+     "added": true
+    },
+    {
+     "id": "2040",
+     "text": "in 2040?",
+     "added": true
+    },
+    {
+     "id": "2045",
+     "text": "in 2045?",
+     "added": true
     },
     {
      "id": "2050",
-     "text": "the beginning of 2050?",
-     "added": false
+     "text": "in 2050?",
+     "added": true
     }
    ],
-   "details": "Labor share is the share of economic output that workers receive in the form of wages, salaries, benefits, and other compensation. It reflects how much of the value produced is distributed among workers.\n\nHere, we ask you to estimate the labor share for workers in the nonfarm business sector in the U.S.. For example, the labor share in Q1 of 2023 was 55.0%. You can find more information about how labor share is defined and estimated in this U.S. Bureau of Labor Statistics (BLS) article (https://www.bls.gov/opub/mlr/2017/article/estimating-the-us-labor-share.htm#edn10).\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nThe historical data shown in the graph are extrapolated from level data shown in this figure (https://www.bls.gov/opub/ted/2017/labor-share-of-output-has-declined-since-1947.htm), published by the BLS, using index data available on FRED (https://fred.stlouisfed.org/series/PRS85006173) (data from the BLS). We will use data computed in this way to resolve the question, or level data directly from the BLS if these become available.",
-   "history": "labor_share",
+   "details": "Compensation of employees is all pay to employees: wages and salaries, and employers' contributions to pensions, insurance and social insurance. It is measured as the U.S. Bureau of Economic Analysis (BEA) publishes it in the national accounts (compensation of employees, paid). It does not include the income of the self-employed.\n\nGive the year's compensation of employees divided by its nominal GDP, as a percent.\n\nIf you believe the question becomes invalid—for example, if human economic activity ceases—please enter 0% for the corresponding percentile and explain your reasoning below.\n\nWe will resolve this question with two quarterly BEA series on FRED, each averaged over the year: compensation of employees, paid (https://fred.stlouisfed.org/series/COE), divided by GDP (https://fred.stlouisfed.org/series/GDP).",
+   "history": "labor_share_gdp",
+   "history_start": 1947,
    "resolver": "fred",
    "resolution": {
     "version": 1,
-    "method": "anchored_index",
-    "series": "PRS85006173",
-    "anchor_date": "2023-01-01",
-    "anchor_percent": 54.95711044,
+    "method": "annual_ratio",
+    "numerator": "COE",
+    "denominator": "GDP",
+    "frequency": "quarterly",
     "vintage": "first_complete"
    },
    "survey_question": "labor_share",
-   "as_surveyed": true
+   "as_surveyed": false
   },
   {
    "id": "median_household_income",

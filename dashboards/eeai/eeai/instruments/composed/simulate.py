@@ -35,10 +35,6 @@ from . import spec as M
 PCTS = (5, 10, 25, 50, 75, 90, 95)
 TRANSFORM_CODE = {"none": 0, "log": 1, "logit": 2}
 SHAPE = {"industry": ("I",), "occupation": ("O",), "cell": ("I", "O"), "scalar": ()}
-# The identities' vector outcomes and what their last axis is.
-PER_INDUSTRY = ("sector_growth", "sector_contribution", "sector_share")
-PER_OCCUPATION = ("occupation_employment", "occupation_unemployment", "occupation_premium", "occupation_time",
-                  "occupation_demand")
 
 
 def load_run(path):
@@ -109,6 +105,8 @@ def simulate_system(spec, rows, worlds, rng, np, chunk=2000):
         raise ValueError(f"{len(missing)} baselines missing, e.g. {missing[:3]}")
     tb = [TRANSFORM_CODE[every[cid]["transform"]] for cid in base_items]
     gaps = [int(y) - int(p) for p, y in zip([spec["base_year"]] + spec["years"][:-1], spec["years"])]
+    groups = {"private_nonfarm": M.private_nonfarm(spec),
+              "job_groups": [(g["id"], idx) for g, idx in M.job_groups(spec)]}
     out, diag = {}, {"fallback_rate": {}, "share_sum": {}, "automation_rescaled": {}}
     base_med = {s: np.asarray(qb)[:, 2][idx][None] for s, idx in base_lay.items()}
     diag["baseline_totals"] = {k: float(v[0]) for k, v in identities.baseline_totals(base_med).items()}
@@ -127,7 +125,7 @@ def simulate_system(spec, rows, worlds, rng, np, chunk=2000):
             d = fit.draw(rng, w)
             base = {s: d[:, idx] if idx.ndim else d[:, int(idx)] for s, idx in base_lay.items()}
             fut = {s: d[:, nb + idx] for s, idx in fut_lay.items()}
-            res, counts = identities.compute(base, fut, gaps)
+            res, counts = identities.compute(base, fut, gaps, **groups)
             parts.append({k: v.astype(np.float32) for k, v in res.items()})
             sums.append(counts["share_sum"].mean())
             over.append(counts["automation_rescaled"].mean())

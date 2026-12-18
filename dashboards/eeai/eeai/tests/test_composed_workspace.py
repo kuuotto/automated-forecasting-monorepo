@@ -401,6 +401,9 @@ def test_a_fourth_scenario_needs_only_the_definition_changed(tmp_path, monkeypat
     for text in ("### `stalled` — Stalled Progress", f"all **{n_why}** rationale IDs", "and scenario (88 IDs)", "`why.<scenario>.checks` (16 IDs)",
                  "across 9 years × 4 scenarios", '{"slow": ..., "moderate": ..., "rapid": ..., "stalled": ...}'):
         assert text in readme
+    # The model's copy of the definition is everything but the page's aggregates.
+    copied = json.loads((ws / "spec" / "components.json").read_text(encoding="utf-8"))
+    assert copied == {k: v for k, v in spec.items() if k != "aggregates"}
     call = rows[0]["call"]
     assert call["validation"]["ok"], call["validation"]["problems_sample"]
     assert call["values"] == call["values_asked"] == n_sets
@@ -411,5 +414,5 @@ def test_a_fourth_scenario_needs_only_the_definition_changed(tmp_path, monkeypat
     run_file = tmp_path / "run.jsonl"
     run_file.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     summary = simulate.run(run_file, worlds=100, record=record)
-    gdp = forecasts.gdp(("the-run", summary), rows)
+    gdp = forecasts.forecast("gdp_growth", ("the-run", summary), rows)
     assert set(gdp["ensemble"]["2030"]) == {"unconditional", "slow", "moderate", "rapid", "stalled"}

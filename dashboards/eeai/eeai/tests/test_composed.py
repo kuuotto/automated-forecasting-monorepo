@@ -300,6 +300,65 @@ class TestIdentities(unittest.TestCase):
         out, _ = identities.compute(base, fut, [1, 5])
         self.assertAlmostEqual(out["gdp_growth"][0, 2], 2.0, places=8)
 
+    def _random_world(self, seed=3, W=40, I_=4, O=5, gaps=(1, 5)):
+        """Random but valid inputs: W worlds, I_ industries, O occupations, one year per gap."""
+        rng = np.random.default_rng(seed)
+        T = len(gaps)
+        near1 = lambda *shape: rng.uniform(0.8, 1.3, shape)
+        share = lambda lo, hi, *shape: rng.uniform(lo, hi, shape)
+        base = {"N0": rng.uniform(50, 500, (W, I_)), "H0": rng.uniform(1e3, 1e4, (W, I_)), "E0": rng.uniform(1, 9, (W, I_)),
+                "lambda0": share(0.3, 0.8, W, I_), "sigma0": share(0.01, 1, W, I_, O), "u0": share(0.01, 0.1, W, O),
+                "n0": share(0.001, 0.01, W), "Pop0": rng.uniform(100, 200, W), "omega0": rng.uniform(500, 2000, (W, O)),
+                "p10_0": rng.uniform(400, 600, W), "p50_0": rng.uniform(900, 1100, W), "p90_0": rng.uniform(2000, 3000, W),
+                "ECI0": np.ones(W), "C0": np.ones(W), "sA0": share(0, 0.3, W, O), "sM0": share(0, 0.2, W, O),
+                "rA0": share(0.4, 0.9, W, O), "rM0": share(0.1, 0.4, W, O)}
+        fut = {"Q": near1(W, T, I_), "P": near1(W, T, I_), "pi": near1(W, T, I_), "h": rng.uniform(1500, 2200, (W, T, I_)),
+               "K": near1(W, T, I_), "lambda": share(0.3, 0.8, W, T, I_), "sigma": share(0.01, 1, W, T, I_, O),
+               "u": share(0.01, 0.1, W, T, O), "n": share(0.001, 0.01, W, T), "Pop": rng.uniform(100, 200, (W, T)),
+               "omega": rng.uniform(500, 2000, (W, T, O)), "p10": rng.uniform(400, 600, (W, T)),
+               "p50": rng.uniform(900, 1100, (W, T)), "p90": rng.uniform(2000, 3000, (W, T)), "ECI": near1(W, T),
+               "C": near1(W, T), "sA": share(0, 0.3, W, T, O), "sM": share(0, 0.2, W, T, O),
+               "rA": share(0.4, 0.9, W, T, O), "rM": share(0.1, 0.4, W, T, O)}
+        return base, fut, list(gaps)
+
+    def test_each_breakdown_adds_up_to_its_outcome_in_every_world(self):
+        from eeai.instruments.composed import identities
+        base, fut, gaps = self._random_world()
+        groups = [("a", [0, 1]), ("b", [2]), ("c", [3, 4])]
+        out, _ = identities.compute(base, fut, gaps, private_nonfarm=[True, True, False, True], job_groups=groups)
+        close = lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-9, atol=1e-9)
+        close(out["occupation_unemployment_contribution"].sum(-1) + out["unattached_unemployment"], out["unemployment_rate"])
+        close(out["sector_employment_pop"].sum(-1) + out["unemployed_pop"], out["lfpr"])
+        close(out["sector_labor_share_contribution"].sum(-1), out["labor_share"])
+        close(sum(out[f"jobs.{g}"] for g, _ in groups) + out["unemployment_rate"], np.full_like(out["lfpr"], 100))
+        # Growth rates have no 2025: compare the forecast years.
+        close(out["sector_tfp_contribution"][:, 1:].sum(-1), out["tfp_growth_pnf"][:, 1:])
+        close(out["sector_lp_contribution"][:, 1:].sum(-1) + out["lp_reallocation"][:, 1:], out["lp_growth_pnf"][:, 1:])
+        # An industry outside the group contributes nothing.
+        self.assertTrue((out["sector_tfp_contribution"][:, 1:, 2] == 0).all())
+        self.assertTrue((out["sector_lp_contribution"][:, 1:, 2] == 0).all())
+
+    def test_private_nonfarm_over_every_industry_is_the_whole_economy(self):
+        from eeai.instruments.composed import identities
+        base, fut, gaps = self._random_world(seed=5)
+        out, _ = identities.compute(base, fut, gaps)
+        np.testing.assert_allclose(out["tfp_growth_pnf"][:, 1:], out["tfp_growth"][:, 1:], rtol=1e-9)
+        np.testing.assert_allclose(out["lp_growth_pnf"][:, 1:], out["lp_growth"][:, 1:], rtol=1e-9)
+        np.testing.assert_allclose(out["pnf_output_index"], out["gdp_index"], rtol=1e-12)
+
+    def test_the_groups_are_read_from_the_definition(self):
+        spec = M.load()
+        pnf = M.private_nonfarm(spec)
+        self.assertEqual([i["id"] for i, keep in zip(spec["industries"], pnf) if not keep],
+                         ["agriculture", "federal", "state_local"])
+        groups = M.job_groups(spec)
+        self.assertEqual(len(groups), 5)
+        self.assertEqual(sorted(k for _, idx in groups for k in idx), list(range(len(spec["occupations"]))))
+        broken = copy.deepcopy(spec)
+        broken["aggregates"]["job_groups"][0]["occupations"].append("sales")      # in two groups
+        with self.assertRaisesRegex(ValueError, "exactly once"):
+            M.job_groups(broken)
+
     def test_the_2025_identities_reproduce_the_placeholder_totals(self):
         from eeai.instruments.composed import simulate
         spec = M.load()
@@ -395,7 +454,7 @@ class TestSimulationAndDetailedForecast(unittest.TestCase):
         s = self.summary()
         horizons = [h["id"] for h in next(q for q in json.loads(config.QUESTIONS.read_text())["questions"]
                                           if q["id"] == "gdp_growth")["horizons"]]
-        d = forecasts.gdp((s["run_id"], s), self.rows, [("2025-01-01", 2.0)], horizons)
+        d = forecasts.forecast("gdp_growth", (s["run_id"], s), self.rows, [("2025-01-01", 2.0)], horizons)
         self.assertEqual(d["years"], horizons)                                     # the question's dates are the model's
         self.assertEqual(d["models"], ["Model A", "Model B"])
         cell = d["ensemble"]["2030"]["moderate"]
@@ -406,24 +465,24 @@ class TestSimulationAndDetailedForecast(unittest.TestCase):
         self.assertEqual(cell["p50"], round(s["summaries"]["ensemble"]["moderate"]["gdp_growth"][5][pcts.index(50)], 3))
         self.assertEqual(set(d["by_model"]["Model A"]["2050"]), {"unconditional", "slow", "moderate", "rapid"})
         # Industries: the ensemble's cells and each model's medians, [industry][date].
-        growth = d["sectors"]["ensemble"]["rapid"]["growth"]
-        self.assertEqual((len(growth), len(growth[0])), (len(d["industries"]), len(horizons)))
-        self.assertIsInstance(d["sectors"]["models"]["Model B"]["slow"]["contribution"][0][0], float)
+        growth = d["breakdown"]["ensemble"]["rapid"]["growth"]
+        self.assertEqual((len(growth), len(growth[0])), (len(d["items"]), len(horizons)))
+        self.assertIsInstance(d["breakdown"]["models"]["Model B"]["slow"]["contribution"][0][0], float)
         self.assertEqual(d["diagram"]["moderate"]["gdp_index"][0], 1.0)            # 2025 first, an index with 2025 = 1
         with self.assertRaisesRegex(ValueError, "not the question's"):
-            forecasts.gdp((s["run_id"], s), self.rows, [], horizons[:-1])
+            forecasts.forecast("gdp_growth", (s["run_id"], s), self.rows, [], horizons[:-1])
 
     def test_each_models_industry_rationales_come_from_its_run(self):
         s = self.summary()
-        d = forecasts.gdp((s["run_id"], s), self.rows)
+        d = forecasts.forecast("gdp_growth", (s["run_id"], s), self.rows)
         self.assertEqual(set(d["rationales"]), {"Model A", "Model B"})
         self.assertEqual(set(d["rationales"]["Model A"]), {"slow", "moderate", "rapid"})
         self.assertEqual(set(d["rationales"]["Model A"]["moderate"]), {i["id"] for i in M.load()["industries"]})
-        self.assertEqual(forecasts.gdp((s["run_id"], s))["rationales"], {})
+        self.assertEqual(forecasts.forecast("gdp_growth", (s["run_id"], s))["rationales"], {})
 
     def test_the_human_windows_restate_the_forecast_as_the_survey_asked(self):
         s = self.summary()
-        d = forecasts.gdp((s["run_id"], s), self.rows, [("2024-01-01", 2.8), ("2025-01-01", 2.0)])
+        d = forecasts.forecast("gdp_growth", (s["run_id"], s), self.rows, [("2024-01-01", 2.8), ("2025-01-01", 2.0)])
         pcts, ens = s["percentiles"], s["summaries"]["ensemble"]
         # 2030: the survey's window is growth from 2024 to 2029 -- 2025's published growth, then the model's 2025 to 2029.
         g = ens["rapid"]["gdp_index"][s["years"].index("2029")][pcts.index(50)]
@@ -433,7 +492,47 @@ class TestSimulationAndDetailedForecast(unittest.TestCase):
         self.assertEqual(d["human"]["2050"]["slow"]["p50"],
                          round(ens["slow"]["gdp_growth"][s["years"].index("2050")][pcts.index(50)], 3))
         # Without 2025's figure, 2030 is left out.
-        self.assertEqual(forecasts.gdp((s["run_id"], s), self.rows)["human"]["2030"], {})
+        self.assertEqual(forecasts.forecast("gdp_growth", (s["run_id"], s), self.rows)["human"]["2030"], {})
+
+    def test_every_outcome_builds_and_its_parts_are_the_simulations(self):
+        s = self.summary()
+        spec = M.load()
+        pcts, ens = s["percentiles"], s["summaries"]["ensemble"]
+        self.assertEqual(list(forecasts.JOB_GROUPS), [g["id"] for g in spec["aggregates"]["job_groups"]])
+        for qid, o in forecasts.OUTCOMES.items():
+            d = forecasts.forecast(qid, (s["run_id"], s), self.rows)
+            self.assertIsNotNone(d, qid)
+            self.assertEqual(d["ensemble"]["2030"]["moderate"]["p50"],
+                             round(ens["moderate"][o.key][s["years"].index("2030")][pcts.index(50)], 3), qid)
+            n_items = len(d["items"])
+            for m in d["measures"]:
+                cells = d["breakdown"]["ensemble"]["rapid"][m["id"]]
+                self.assertEqual((len(cells), len(cells[0])), (n_items, len(d["years"])), qid)
+            self.assertEqual(set(d["diagram"]["slow"]), set(o.diagram), qid)
+            self.assertEqual(d["human"] is None, o.to_survey is None, qid)
+        # The parts shown: the private nonfarm industries and reallocation; one job group's occupations.
+        lp = forecasts.forecast("labor_productivity_growth", (s["run_id"], s), self.rows)
+        self.assertEqual(len(lp["items"]), 19 + 1)
+        self.assertEqual(lp["items"][-1], {"id": "reallocation", "name": "Reallocation between industries", "extra": True})
+        self.assertNotIn("agriculture", [i["id"] for i in lp["items"]])
+        sales = forecasts.forecast("jobs_sales_office", (s["run_id"], s), self.rows)
+        self.assertEqual([i["id"] for i in sales["items"]], ["sales", "office"])
+        # An extra row a measure lacks has no values: the unemployed with no occupation have no rate of their own.
+        unemployment = forecasts.forecast("unemployment_rate", (s["run_id"], s), self.rows)
+        self.assertEqual(unemployment["breakdown"]["ensemble"]["slow"]["rate"][-1], [None] * len(unemployment["years"]))
+        self.assertIsNotNone(unemployment["breakdown"]["ensemble"]["slow"]["contribution"][-1][0])
+        # Rationales: per occupation from the automation block, and the labor block once per scenario.
+        self.assertEqual(set(unemployment["rationales"]["Model A"]["rapid"]), {o["id"] for o in spec["occupations"]})
+        self.assertEqual(set(unemployment["general_rationales"]["Model A"]["rapid"]), {"labor"})
+
+    def test_a_simulation_older_than_an_outcome_gives_no_forecast_for_it(self):
+        s = self.summary()
+        old = copy.deepcopy(s)
+        for by in old["summaries"].values():
+            for outcomes in by.values():
+                outcomes.pop("lp_growth_pnf")
+        self.assertIsNone(forecasts.forecast("labor_productivity_growth", (s["run_id"], old), self.rows))
+        self.assertIsNotNone(forecasts.forecast("gdp_growth", (s["run_id"], old), self.rows))
 
     def test_the_site_carries_the_detailed_forecast_and_the_models_files(self):
         from eeai import build
@@ -450,7 +549,12 @@ class TestSimulationAndDetailedForecast(unittest.TestCase):
         self.assertEqual(gdp["detailed"]["run_id"], s["run_id"])
         self.assertIsNone(gdp["human_question"])                    # its survey question asks something else
         self.assertTrue(data["synthetic"])                          # made-up model results make the page placeholder data
-        self.assertTrue(all(q["basis"] is None and q["detailed"] is None for q in data["questions"] if q["id"] != "gdp_growth"))
+        from eeai import slots
+        for q in data["questions"]:
+            if q["id"] in slots.CARDS:
+                self.assertEqual((q["basis"], q["detailed"]["run_id"]), ("detailed", s["run_id"]), q["id"])
+            else:
+                self.assertEqual((q["basis"], q["detailed"]), (None, None), q["id"])
         with zipfile.ZipFile(site / "eeai-data.zip") as z:
             names = z.namelist()
         self.assertIn("composed/quantiles.csv", names)
@@ -523,7 +627,7 @@ class TestSimulationAndDetailedForecast(unittest.TestCase):
         s = self.summary()
         old = {k: v for k, v in s.items() if k != "percentiles"}
         with self.assertRaisesRegex(ValueError, "simulate the run again"):
-            forecasts.gdp((s["run_id"], old))
+            forecasts.forecast("gdp_growth", (s["run_id"], old))
 
     def test_the_simulation_is_stored_in_the_runs_folder(self):
         from eeai.instruments.composed import simulate

@@ -215,7 +215,7 @@ const noForecast = () => h("p", { class: "no-forecast" }, "No model forecast yet
 
 const headlineMeasures = {
   gdp_growth: ["Real GDP growth", "Growth in each year to 2030; after that, the average over five years"],
-  lfpr: ["Labor force participation", "Share of U.S. civilian noninstitutional residents aged 16+ in the labor force"],
+  participation_rate: ["Labor force participation", "Share of U.S. civilian noninstitutional residents aged 16+ in the labor force, averaged over the year"],
   wealth_inequality: ["Wealth inequality", "Share of U.S. wealth held by the top 10%"],
 };
 

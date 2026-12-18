@@ -82,7 +82,7 @@ def test_a_publication_accepts_a_complete_run_of_an_earlier_question_set(tmp_pat
     R.append(tmp_path / "runs" / "2026-11-11T0000Z.jsonl", rows)
     blob = publish(tmp_path)
     assert blob["latest"]["run_id"] == "2026-11-11T0000Z"
-    assert next(q for q in blob["questions"] if q["id"] == "tfp")["ensemble"]
+    assert next(q for q in blob["questions"] if q["id"] == "youth_unemployment")["ensemble"]
 
 
 @pytest.mark.parametrize("rows", [
@@ -135,15 +135,18 @@ def test_a_card_with_no_forecast_stays_empty(tmp_path):
     blob, qs = page_data(tmp_path, "2026-11-11T0000Z-direct")
     assert (qs["gdp_growth"]["basis"], qs["gdp_growth"]["detailed"]) == ("detailed", None)
     assert qs["gdp_growth"]["ensemble"]["2030"]              # the dialog's direct forecast
-    assert qs["tfp"]["basis"] is None and qs["tfp"]["ensemble"]
+    assert qs["youth_unemployment"]["basis"] is None and qs["youth_unemployment"]["ensemble"]
 
 
 def test_each_instrument_fills_its_own_places(tmp_path):
+    from eeai import slots
     blob, qs = page_data(tmp_path, "2026-11-11T0000Z-direct", "2026-11-11T0000Z-composed")
     assert qs["gdp_growth"]["detailed"]["run_id"] == "2026-11-11T0000Z-composed"
-    assert [q["id"] for q in blob["questions"] if q["detailed"]] == ["gdp_growth"]
+    assert {q["id"] for q in blob["questions"] if q["detailed"]} == set(slots.CARDS)
     assert (qs["gdp_growth"]["survey_question"], qs["gdp_growth"]["human_question"]) == ("gdp", None)
-    assert (qs["tfp"]["survey_question"], qs["tfp"]["human_question"]) == ("tfp", "tfp")
+    assert (qs["tfp_growth"]["survey_question"], qs["tfp_growth"]["human_question"]) == ("tfp", None)
+    assert (qs["youth_unemployment"]["survey_question"], qs["youth_unemployment"]["human_question"]) == (
+        "youth_unemployment", "youth_unemployment")
 
 
 def test_a_page_can_be_published_with_composed_forecasts_only(tmp_path):

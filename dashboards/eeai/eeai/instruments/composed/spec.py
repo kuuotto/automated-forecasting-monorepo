@@ -105,6 +105,28 @@ def n_rationales(spec):
     return len(rationale_ids(spec))
 
 
+def private_nonfarm(spec):
+    """[True or False per industry, in the file's order]: whether it is one of the private nonfarm industries
+    (`aggregates.private_nonfarm`), which the productivity and TFP outcomes cover."""
+    ids = [i["id"] for i in spec["industries"]]
+    excludes = spec["aggregates"]["private_nonfarm"]["excludes"]
+    unknown = sorted(set(excludes) - set(ids))
+    if unknown:
+        raise ValueError(f"aggregates.private_nonfarm excludes unknown industries: {unknown}")
+    return [i not in excludes for i in ids]
+
+
+def job_groups(spec):
+    """[(group, [the positions of its occupation groups in the file's order])]: the BLS's five high-level
+    occupation groups (`aggregates.job_groups`). Each occupation group is in exactly one."""
+    ids = [o["id"] for o in spec["occupations"]]
+    groups = spec["aggregates"]["job_groups"]
+    named = [o for g in groups for o in g["occupations"]]
+    if sorted(named) != sorted(ids):
+        raise ValueError("aggregates.job_groups must name each occupation group exactly once")
+    return [(g, [ids.index(o) for o in g["occupations"]]) for g in groups]
+
+
 def bounds_ok(component, v):
     """Strictly inside a share's (0, 1) or a positive quantity's (0, hi];
     within [lo, hi] for an untransformed one."""

@@ -59,12 +59,38 @@ def _rate(ratio, gaps):
     return np.concatenate([np.full_like(r[:, :1], np.nan), r], axis=1)
 
 
-def compute(base, fut, gaps):
+def _contributions(log_parts, log_total, gaps):
+    """Parts of a growth rate that add up to it exactly.
+
+    log_parts[:, t, i] is part i's share of the log growth from the previous
+    forecast year to year t; the parts sum to log_total[:, t]. Each part's
+    annual log growth is scaled by expm1(a) / a, where a is the total's annual
+    log growth, so the parts add up to the annual rate itself, not to its log.
+    Percentage points, with NaN in front for 2025."""
+    g = np.asarray(gaps, dtype=float).reshape(1, -1)
+    a = log_total / g
+    with np.errstate(invalid="ignore", divide="ignore"):
+        scale = np.where(np.abs(a) > 1e-12, np.expm1(a) / a, 1.0)
+    parts = log_parts / g[..., None] * scale[..., None] * 100
+    return np.concatenate([np.full_like(parts[:, :1], np.nan), parts], axis=1)
+
+
+def compute(base, fut, gaps, private_nonfarm=None, job_groups=()):
     """Apply the identities in every world: components in, outcomes out.
 
     Returns (outcomes, counts). outcomes maps each outcome's name (gdp_growth,
     unemployment_rate, ...) to an array with a world axis and a year axis, plus
     an industry or occupation axis for outcomes broken down by one.
+
+    Two arguments say which industries and occupations some outcomes cover
+    (spec.private_nonfarm and spec.job_groups give them from components.json):
+
+        private_nonfarm  True or False per industry: the industries the
+                         private nonfarm productivity and TFP cover. All of
+                         them when not given.
+        job_groups       [(group id, [positions of its occupation groups])]:
+                         each group's employment as a share of the labor force
+                         is returned as "jobs.<group id>".
 
     counts records two corrections made to the panel's draws, which simulate.py
     reports so you can see how often they were needed: share_sum is what each
@@ -149,6 +175,28 @@ def compute(base, fut, gaps):
     d = per_gdp / (m / m[:, :1])
     absorbed = (E_o * (m[:, :1] / m - 1)).sum(-1)
 
+    # Private nonfarm industries: the same chain, hours and TFP over those industries only, with their
+    # shares of the group's nominal value added as weights.
+    pnf = np.ones(w.shape[-1], dtype=bool) if private_nonfarm is None else np.asarray(private_nonfarm, dtype=bool)
+    N_p = (N_i * pnf).sum(-1)
+    w_p = N_i * pnf / N_p[..., None]
+    step_p = np.sqrt((w_p[:, :-1] * x).sum(-1) / (w_p[:, 1:] / x).sum(-1))
+    H_p = (H_i * pnf).sum(-1)
+    G_p = np.concatenate([np.ones((W, 1)), np.cumprod(step_p, axis=1)], axis=1)
+    LP_p = G_p / (H_p / H_p[:, :1])
+    dlnLP_p = np.log(LP_p[:, 1:] / LP_p[:, :-1])
+    wbar_p = (w_p[:, :-1] + w_p[:, 1:]) / 2
+    # Productivity: each industry's own productivity growth, weighted; the rest is hours moving between
+    # industries with different output per hour (the reallocation).
+    lp_own = _contributions(wbar_p * np.log(PI[:, 1:] / PI[:, :-1]), dlnLP_p, gaps)
+    lp_growth_p = _rate(np.exp(dlnLP_p), gaps) * 100
+    # TFP: the industries' TFP growth, weighted, is the group's, so its parts add up with nothing left over.
+    dlnA_p = (wbar_p * dlnA_i).sum(-1)
+
+    # Unemployment, participation and the job groups, each split into parts that add up to it.
+    U = L - E                                                    # unemployed: in an occupation group, or not (n)
+    E_o_lf = E_o / L[..., None] * 100
+
     out = {
         "gdp_growth": _rate(step, gaps) * 100,
         "gdp_index": G,
@@ -182,6 +230,29 @@ def compute(base, fut, gaps):
         "occupation_premium": omega / p50[..., None],
         "occupation_time": m,
         "occupation_demand": d,
+        # Private nonfarm productivity and TFP, and their parts by industry (zero outside the group).
+        "lp_growth_pnf": lp_growth_p,
+        "sector_lp_growth": _rate(PI[:, 1:] / PI[:, :-1], gaps) * 100,
+        "sector_lp_contribution": lp_own,
+        "lp_reallocation": lp_growth_p - lp_own.sum(-1),         # NaN for 2025, like the growth rate
+        "tfp_growth_pnf": _rate(np.exp(dlnA_p), gaps) * 100,
+        "sector_tfp_growth": _rate(np.exp(dlnA_i), gaps) * 100,
+        "sector_tfp_contribution": _contributions(wbar_p * dlnA_i, dlnA_p, gaps),
+        "pnf_output_index": G_p,
+        "pnf_hours": H_p,                                        # millions of hours
+        "pnf_lp_index": LP_p,                                    # 2025 = 1
+        "pnf_tfp_index": np.concatenate([np.ones((W, 1)), np.exp(np.cumsum(dlnA_p, axis=1))], axis=1),
+        # The labor share's parts: each industry's share of GDP times its labor share. They add up to it.
+        "sector_labor_share_contribution": w * lam * 100,
+        # Participation's parts: each industry's employed, and the unemployed, as % of the population.
+        "sector_employment_pop": E_i / pop[..., None] * 100,
+        "unemployed_pop": U / pop * 100,
+        # Unemployment's parts: each occupation group's unemployed, and those with none, as % of the labor force.
+        "occupation_unemployment_contribution": U_o / L[..., None] * 100,
+        "unattached_unemployment": n * 100,
+        # Each occupation group's employed as % of the labor force, and the job groups' totals.
+        "occupation_employment_lf": E_o_lf,
+        **{f"jobs.{gid}": E_o_lf[..., idx].sum(-1) for gid, idx in job_groups},
         # The intermediate totals the page's detail cards show between inputs and outcomes.
         "hours": H,                                              # millions of hours
         "unemployed": U_o.sum(-1),                               # millions, in an occupation group

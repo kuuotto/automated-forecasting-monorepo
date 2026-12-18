@@ -149,6 +149,26 @@
     {"id": "production", "name": "Production", "soc": "51"},
     {"id": "transport", "name": "Transportation and material moving", "soc": "53"}
   ],
+  "aggregates": {
+    "about": "Groups of industries and occupations that the page's outcomes are computed over. They define outcomes, not components, so the models never see them (workspace.py leaves this key out of their copy).",
+    "private_nonfarm": {
+      "name": "Private nonfarm industries",
+      "about": "Close to the BLS's nonfarm business sector, which the labor productivity and TFP questions resolve on: every industry but farms and government.",
+      "excludes": ["agriculture", "federal", "state_local"]
+    },
+    "job_groups": [
+      {"id": "management_professional", "name": "Management, business, science and arts", "soc": "11-29",
+       "occupations": ["management", "business", "computer", "engineering", "science", "community", "legal", "education", "arts", "practitioners"]},
+      {"id": "service", "name": "Service", "soc": "31-39",
+       "occupations": ["healthcare_support", "protective", "food", "grounds", "personal_care"]},
+      {"id": "sales_office", "name": "Sales and office", "soc": "41-43",
+       "occupations": ["sales", "office"]},
+      {"id": "construction_maintenance", "name": "Natural resources, construction and maintenance", "soc": "45-49",
+       "occupations": ["farming", "construction", "repair"]},
+      {"id": "production_transport", "name": "Production, transportation and material moving", "soc": "51-53",
+       "occupations": ["production", "transport"]}
+    ]
+  },
   "blocks": [
     {"id": "output", "name": "Output", "rationale_per": "industry"},
     {"id": "capital", "name": "Capital", "rationale_per": null},

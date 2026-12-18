@@ -98,12 +98,12 @@ class ResolutionTest(unittest.TestCase):
             sleep.assert_not_called()
 
     def test_published_releases_through_page_and_download(self):
-        # BLS 2024-02-02 Employment Situation; BEA September 2024 annual update
+        # BLS 2024-02-02 Employment Situation (January 2024); BEA September 2024 annual update
         # and 2025-01-30 GDP advance release. Annual rates are in percent.
         # GDP growth by year resolves on the year's own rate (2024: 2.8); the survey's five-year GDP
         # question compounded 2020-2024 (2.39, the survey chart's 2025 point).
         examples = [
-            ("unemployment", "2024", "2024-02-02", [3.7], 3.7),
+            ("youth_unemployment", "2024", "2024-02-02", [6.0], 6.0),
             ("gdp_growth", "2024", "2025-01-30", [2.8], 2.8),
         ]
         survey_gdp = next(q for q in human.questions() if q["id"] == "gdp")
@@ -158,7 +158,7 @@ class ResolutionTest(unittest.TestCase):
             self.assertEqual(json.loads(archive.read("resolutions.json"))[0]["revisions"], actual["revisions"])
 
     def test_fred_batch_reads_shared_series_once_and_handles_clipped_vintages(self):
-        q = self.q["unemployment"]
+        q = self.q["youth_unemployment"]
         second = dict(q, id="another_question")
         self.doc["questions"] = [q, second]
         calls = []
@@ -174,18 +174,21 @@ class ResolutionTest(unittest.TestCase):
         with patch.object(survey, "load", return_value=self.doc):
             for day in (date(2027, 2, 15), date(2027, 3, 10), date(2027, 4, 15)):
                 resolve.refresh(day, reader)
-        self.assertEqual(calls, [("UNRATE", None), ("UNRATE", "2027-02-14"), ("UNRATE", "2027-03-09")])
+        series = q["resolution"]["series"]
+        self.assertEqual(calls, [(series, None), (series, "2027-02-14"), (series, "2027-03-09")])
         head, histories = resolutions.history(self.root / "resolutions.sqlite")
         self.assertEqual((head, len(histories)), (4, 2))
         for records in histories.values():
             self.assertEqual([r["vintage"] for r in records], ["2027-02-01", "2027-03-01"])
 
     def test_job_shares_reproduce_survey_examples(self):
+        # The survey's own job questions, which the human forecasts answer.
+        surveyed = {q["id"]: q for q in human.questions()}
         counts = {"USINFO": 2963, "USFIRE": 9165, "USPBS": 22668, "USGOOD": 21631,
                   "USTPU": 28799, "USEHS": 26033, "USLAH": 16716, "USSERV": 5917, "CLF16OV": 167308}
         for qid, expected in [("jobs_business_analytical", 20.8), ("jobs_skilled_trade_industrial", 12.9),
                               ("jobs_care_service", 46.3)]:
-            rule = self.q[qid]["resolution"]
+            rule = surveyed[qid]["resolution"]
             values = {key: {"2024-01-01": counts[key]} for key in resolve.source_ids(rule)}
             self.assertEqual(round(resolve.calculate(rule, values, ["2024-01-01"]), 1), expected)
 
@@ -197,9 +200,54 @@ class ResolutionTest(unittest.TestCase):
                   income["nominal"]: {"2023-01-01": 80610}}
         self.assertEqual(resolve.calculate(income, inputs, ["2023-01-01"]), 80610)
         self.assertAlmostEqual(resolve.calculate(income, inputs, ["2025-01-01"]), 87460 * 80610 / 84730)
-        share = self.q["labor_share"]["resolution"]
+        share = next(q for q in human.questions() if q["id"] == "labor_share")["resolution"]
         value = resolve.calculate(share, {share["series"]: {"2023-01-01": 96.618}}, ["2023-01-01"])
         self.assertAlmostEqual(value, dict(past_values.history(config.HISTORY)["labor_share"])["2023-01-01"])
+
+    def test_an_annual_rate_is_the_ratio_of_the_years_averages(self):
+        q = self.q["unemployment_rate"]
+        rule = q["resolution"]
+        self.assertEqual(resolve.dates(rule, 2024), [f"2024-{m:02d}-01" for m in range(1, 13)])
+        # The CPS collected no data for October 2025: that year's average is over the other 11 months.
+        periods = resolve.dates(rule, 2025)
+        self.assertEqual(len(periods), 11)
+        self.assertNotIn("2025-10-01", periods)
+        unemployed = {p: 6.0 + i % 2 * 2 for i, p in enumerate(periods)}          # 6, 8, 6, ...: averages 6.9
+        labor_force = {p: 170.0 for p in periods}
+        expected = 100 * (sum(unemployed.values()) / 11) / 170
+        values = {rule["numerator"]: unemployed, rule["denominator"]: labor_force}
+        self.assertAlmostEqual(resolve.calculate(rule, values, periods), expected)
+        rows = lambda series: [dict(date=p, value=str(v), realtime_start="2026-01-09", realtime_end="9999-12-31")
+                               for p, v in series.items()]
+        evidence = {rule["numerator"]: rows(unemployed), rule["denominator"]: rows(labor_force)}
+        self.assertAlmostEqual(resolve.outcome_for(q, periods, evidence, "2026-01-09")["value"], expected)
+        # The jobs questions are the same rule with the group's employment over the labor force.
+        jobs = self.q["jobs_service"]["resolution"]
+        self.assertEqual(resolve.source_ids(jobs), ["LNU02032204", "LNU01000000"])
+
+    def test_productivity_growth_is_the_growth_of_the_years_average_index(self):
+        rule = self.q["labor_productivity_growth"]["resolution"]
+        quarters = lambda year: [f"{year}-{m:02d}-01" for m in (1, 4, 7, 10)]
+        self.assertEqual(resolve.dates(rule, 2026), quarters(2025) + quarters(2026))
+        self.assertEqual(resolve.dates(rule, 2035), quarters(2030) + quarters(2035))
+        self.assertEqual(resolve.history_dates(rule, 2035), quarters(2034) + quarters(2035))   # the chart has every year
+        index = dict(zip(quarters(2025) + quarters(2026), [100, 101, 102, 103, 104, 105, 106, 107]))
+        self.assertAlmostEqual(resolve.calculate(rule, {rule["series"]: index}, resolve.dates(rule, 2026)),
+                               100 * (105.5 / 101.5 - 1))
+        index = dict(zip(quarters(2030) + quarters(2035), [100] * 4 + [110] * 4))
+        self.assertAlmostEqual(resolve.calculate(rule, {rule["series"]: index}, resolve.dates(rule, 2035)),
+                               100 * (1.1 ** (1 / 5) - 1))
+
+    def test_tfp_growth_adds_labor_compositions_contribution(self):
+        rule = self.q["tfp_growth"]["resolution"]
+        self.assertEqual(resolve.source_ids(rule), ["MPU4910013", "MPU4910183"])
+        periods = resolve.dates(rule, 2035)
+        tfp = dict(zip(periods, [1.0, 0.5, 1.0, 0.5, 1.0]))
+        composition = dict.fromkeys(periods, 0.2)
+        self.assertAlmostEqual(resolve.calculate(rule, {rule["series"]: tfp, rule["add"]: composition}, periods),
+                               100 * ((1.012 * 1.007 * 1.012 * 1.007 * 1.012) ** (1 / 5) - 1))
+        self.assertAlmostEqual(resolve.calculate(rule, {rule["series"]: {"2026-01-01": 1.1}, rule["add"]: {
+            "2026-01-01": 0.3}}, ["2026-01-01"]), 1.4)
 
     def test_annual_growth_is_one_year_to_2030_then_five_compounded(self):
         rule = self.q["gdp_growth"]["resolution"]
@@ -237,11 +285,11 @@ class ResolutionTest(unittest.TestCase):
         def reader(key, periods, as_of, latest=False):
             self.assertTrue(latest)
             return rows({"2025-01-01": 4, "2026-01-01": 4.3})
-        with patch.object(survey, "load", return_value={"questions": [self.q["unemployment"]]}):
+        with patch.object(survey, "load", return_value={"questions": [self.q["youth_unemployment"]]}):
             past_values.refresh(day, reader)
             source = past_values.current(day)
             before = source.read_bytes()
-            self.assertEqual(past_values.history(source)["unemployment"][-1], ("2026-01-01", 4.3))
+            self.assertEqual(past_values.history(source)["youth_unemployment"][-1], ("2026-01-01", 4.3))
             with self.assertRaises(ValueError):
                 past_values.refresh(day, lambda *args, **kwargs: [])
             self.assertEqual(source.read_bytes(), before)

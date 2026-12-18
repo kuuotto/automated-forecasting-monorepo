@@ -209,6 +209,8 @@
   .bar-name::before { content: "▸"; display: inline-block; width: 1em; color: var(--ink-faint); }
   .bar-row[aria-expanded="true"] .bar-name::before { content: "▾"; }
   .bar-row:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+  .bar-row.static { cursor: default; }
+  .bar-row.static .bar-name::before { content: ""; }
   .bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar-track { position: relative; height: 16px; }
   .bar-track i { position: absolute; display: block; }

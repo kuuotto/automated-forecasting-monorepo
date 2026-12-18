@@ -22,7 +22,10 @@ class Slots(NamedTuple):
     human_on_chart: bool    # drawn on the card's chart: only when the humans were asked the question as worded
 
 
-CARDS = {"gdp_growth": Slot("composed", "gdp_growth")}
+CARDS = {qid: Slot("composed", qid) for qid in (
+    "gdp_growth", "unemployment_rate", "participation_rate", "labor_productivity_growth", "tfp_growth",
+    "labor_share_gdp", "jobs_management_professional", "jobs_service", "jobs_sales_office",
+    "jobs_construction_maintenance", "jobs_production_transport")}
 
 
 def slots(question):

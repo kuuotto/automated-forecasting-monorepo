@@ -29,11 +29,13 @@ GDP_ANNUAL = [("2024-01-01", 2.8), ("2025-01-01", 2.1)]
 
 
 @pytest.fixture(autouse=True)
-def gdp_annual(monkeypatch):
-    """A run that is not --synthetic needs gdp_growth's record, which only `eeai refresh` writes.
+def added_records(monkeypatch):
+    """A run that is not --synthetic needs the records of the series FRI added, which only `eeai refresh` writes.
     These values replace any that refresh wrote, so the tests do not depend on it."""
     read = past_values.history
-    monkeypatch.setattr(past_values, "history", lambda path=None: {**read(path), "gdp_annual": GDP_ANNUAL})
+    added = {q["history"]: [("2024-01-01", 50.0), ("2025-01-01", 51.0)]
+             for q in S.load()["questions"] if "history_start" in q}
+    monkeypatch.setattr(past_values, "history", lambda path=None: {**read(path), **added, "gdp_annual": GDP_ANNUAL})
 
 
 def run_rows(out_dir: Path) -> list[dict]:
@@ -103,7 +105,7 @@ class TestEEAIWorkspaceFilesAndValidator:
         assert spec["instrument"] == survey["instrument"]
         assert spec["scenarios"] == ["unconditional", "slow", "moderate", "rapid"]
         assert len(spec["part1"]) == 4
-        assert len(spec["questions"]) == 15
+        assert len(spec["questions"]) == 17
 
         template = json.loads(files["forecast.json"])
         assert set(template) == {"part1", "questions"}
@@ -111,7 +113,7 @@ class TestEEAIWorkspaceFilesAndValidator:
         assert set(template["questions"]) == {q["id"] for q in survey["questions"]}
         assert set(template["questions"]["gdp_growth"]["forecasts"]["2030"]["unconditional"]) == {"p10", "p50", "p90"}
         assert set(template["questions"]["gdp_growth"]["forecasts"]["2030"]["rapid"]) == {"p10", "p50", "p90"}
-        assert set(template["questions"]["labor_productivity"]["forecasts"]["2030"]["slow"]) == {"p50"}
+        assert set(template["questions"]["youth_unemployment"]["forecasts"]["2030"]["slow"]) == {"p50"}
 
         # Deterministic readonly hash.
         sha1 = workspace_mode.readonly_files_sha256(files)

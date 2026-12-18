@@ -237,7 +237,9 @@ def seed_eeai_workspace(
 
     files: dict[str, str | bytes | Path] = {
         "README.md": render_workspace_readme(spec, record, today),
-        "spec/components.json": json.dumps(spec, indent=2, ensure_ascii=False) + "\n",
+        # Without `aggregates`: they define the page's outcomes, not anything the model is asked.
+        "spec/components.json": json.dumps({k: v for k, v in spec.items() if k != "aggregates"},
+                                           indent=2, ensure_ascii=False) + "\n",
         "data/baselines.csv": render_baselines_csv(record),
         "validate.py": VALIDATE_SCRIPT_PATH.read_text(encoding="utf-8"),
     }

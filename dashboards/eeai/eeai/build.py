@@ -39,6 +39,13 @@ def _asked_at(run_id, run_date):
         return f"{run_date}T00:00:00Z"
 
 
+def _related(q):
+    """The survey questions a direct question is compared with but does not repeat as worded."""
+    if q.get("as_surveyed", True):
+        return []
+    return [s for s in (q.get("survey_question"), *q.get("related_survey_questions", [])) if s]
+
+
 def build(survey=None, history=None, runs=None, outcomes=None, detailed=None):
     """-> the page's data. runs: the direct instrument's. detailed: {composed question id: its forecast
     (instruments/composed/forecasts.py)}. A card whose slot (slots.py) has no forecast says so."""
@@ -52,12 +59,12 @@ def build(survey=None, history=None, runs=None, outcomes=None, detailed=None):
     blob = {"instrument": survey["instrument"], "source": survey["source"], "scenarios": scenarios,
             # The composed instrument's scenarios in full: the detailed dialog's Scenarios view.
             "scenario_text": {k: composed_forecasts.scenarios().get(k) for k in ("preamble", "items", "footnote")},
-            # The human survey's own questions that a panel question is not identical to (as_surveyed false):
-            # the detailed dialog quotes one beside the human forecasts it compares with.
-            "survey_questions": [{k: sq.get(k) for k in ("id", "title", "stem", "horizons", "details", "unit", "decimals")}
+            # The human survey's own questions that a panel question is not identical to (as_surveyed false),
+            # and those it names as related: the detailed dialog quotes one beside the human forecasts it shows.
+            "survey_questions": [{k: sq.get(k) for k in ("id", "title", "short", "stem", "horizons", "details", "unit",
+                                                         "decimals")}
                                  for sq in human_survey.questions()
-                                 if any(q.get("survey_question") == sq["id"] and not q.get("as_surveyed", True)
-                                        for q in survey["questions"])],
+                                 if any(sq["id"] in _related(q) for q in survey["questions"])],
             "synthetic": any(r.get("synthetic") for _, rows in runs for r in rows),
             # The zip main() writes beside the page; the "Download data" button's link.
             "download": export.NAME if runs else None,
@@ -91,8 +98,10 @@ def build(survey=None, history=None, runs=None, outcomes=None, detailed=None):
         item = {k: q[k] for k in ("id", "title", "short", "category", "unit", "decimals", "uncertainty", "stem", "details")}
         item["preamble"] = q.get("preamble")
         item["period"] = q.get("period")
+        item["kind"] = q.get("kind")
         places = slots(q)
         item["survey_question"] = places.human.question
+        item["related_survey_questions"] = q.get("related_survey_questions", [])
         item["human_question"] = places.human.question if places.human_on_chart else None
         # "detailed": the card shows the composed instrument's forecast; `detailed` is null until there is one.
         composed = places.card.instrument == "composed"

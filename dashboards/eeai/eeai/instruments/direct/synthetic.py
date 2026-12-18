@@ -26,8 +26,10 @@ def answer(survey, history, today, model):
     for q in survey["questions"]:
         # A series FRI added has no points until `eeai refresh` reads it; the
         # survey question's own series is a close enough level for made-up answers.
+        survey_ids = [q.get("survey_question"), *q.get("related_survey_questions", [])]
         series = [v for _, v in history.get(q["history"])
-                  or history.get(surveyed.get(q.get("survey_question"), {}).get("history"), [])]
+                  or next((history[surveyed[s]["history"]] for s in survey_ids
+                           if s in surveyed and history.get(surveyed[s]["history"])), [])]
         last = series[-1]
         spread = statistics.pstdev(series[-15:]) if len(series) > 3 else abs(last) * 0.4
         spread = spread or abs(last) * 0.1 or 1.0

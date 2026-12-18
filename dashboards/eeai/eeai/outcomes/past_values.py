@@ -63,14 +63,14 @@ def refresh(as_of=None, reader=resolve.fetch):
             # added (no seed) is read whole, from the question's history_start.
             seeded = seed.get(series)
             first_year = int(seeded[-1][0][:4]) if seeded else q["history_start"]
-            first_period = resolve.history_dates(rule["method"], first_year)[0]
+            first_period = resolve.history_dates(rule, first_year)[0]
             evidence = {key: reader(key, resolve.input_dates(rule, key, [first_period, day.isoformat()]),
                                     day.isoformat(), latest=True)
                         for key in resolve.source_ids(rule)}
             values = dict(prior.get(series, []))
             for year in range(first_year, day.year + 1):
                 period = f"{year}-01-01"
-                result = resolve.outcome_for(q, resolve.history_dates(rule["method"], year), evidence, day.isoformat())
+                result = resolve.outcome_for(q, resolve.history_dates(rule, year), evidence, day.isoformat())
                 if result:
                     values[period] = result["value"]
                 elif period in values:

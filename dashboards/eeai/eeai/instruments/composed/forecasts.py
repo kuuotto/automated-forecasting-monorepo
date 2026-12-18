@@ -2,25 +2,34 @@
 
 A detailed forecast is one the page builds up from parts instead of asking
 for it directly: real GDP growth is computed from each industry's forecast
-output and prices (identities.compute). This module takes the simulation's
-summary of one run (simulate.py writes simulation.json in the run's folder) and
-returns what the GDP growth question's dialog draws -- the `detailed` field
-build.py puts on that question:
+output and prices, the unemployment rate from each occupation group's
+unemployment, and so on (identities.compute). OUTCOMES describes each one.
+This module takes the simulation's summary of one run (simulate.py writes
+simulation.json in the run's folder) and returns what a question's dialog
+draws -- the `detailed` field build.py puts on that question:
 
-    ensemble, by_model   GDP growth by date and scenario, in the survey's own
+    ensemble, by_model   the outcome by date and scenario, in the survey's own
                          cell shape {date: {scenario: {p10, p50, p90}}}, so the
                          page's charts and tables take it as they are
-    sectors              each industry's growth and contribution to GDP growth: the
-                         ensemble's cells, and each model's medians
+    items, measures      the parts the outcome is built from (industries or
+                         occupation groups, and a few extra rows such as the
+                         unemployed with no occupation), and what is shown for each
+    breakdown            each measure for each part: the ensemble's cells, and
+                         each model's medians
     diagram              the medians the "how it's built" diagram shows
-    rationales           each model's rationale for each industry's output
+    rationales           each model's rationale for each part, and the
+                         rationales it wrote once per scenario (`general`)
     probabilities        each model's scenario probabilities, which weight its
                          unconditional forecast
-    human                the forecast restated as the human survey asked it
+    human                the forecast restated as the human survey asked it,
+                         where it can be; else null, and `survey_note` says how
+                         the two questions differ
 
 Pure: takes the summary and the run's rows, calls nothing, needs no numpy.
 """
 import json
+from collections.abc import Callable
+from typing import NamedTuple
 
 from ... import config, runs as R
 from . import spec as M
@@ -112,22 +121,159 @@ class _Reader:
         return out
 
 
-def _rationales(rows, industries):
-    """{model: {scenario: {industry: text}}}: each model's rationale for an industry's output (real value
-    added, its price and labor productivity, asked together), from the first row of its call."""
-    out = {}
+def _rationales(rows, item_block, items, general_blocks):
+    """Each model's rationales, from the first row of its call, keyed why.<scenario>.<block>[.<part>].
+    -> ({model: {scenario: {part: text}}} for `item_block`, written once per part,
+        {model: {scenario: {block: text}}} for `general_blocks`, written once per scenario)."""
+    per_item, general = {}, {}
     for row in rows:
         for key, text in ((row.get("call") or {}).get("rationales") or {}).items():
-            parts = key.split(".")                      # why.<scenario>.<block>[.<industry>], or why.base
-            if len(parts) == 4 and parts[2] == "output" and parts[3] in industries:
-                out.setdefault(row["label"], {}).setdefault(parts[1], {})[parts[3]] = text
-    return out
+            parts = key.split(".")
+            if len(parts) == 4 and parts[2] == item_block and parts[3] in items:
+                per_item.setdefault(row["label"], {}).setdefault(parts[1], {})[parts[3]] = text
+            elif len(parts) == 3 and parts[2] in general_blocks:
+                general.setdefault(row["label"], {}).setdefault(parts[1], {})[parts[2]] = text
+    return per_item, general
 
 
-def gdp(sim, rows=(), history=(), horizons=None):
-    """One simulation summary (run_id, summary) and its run's rows -> GDP growth's `detailed` field (module docstring).
+def windows(growth_key, index_key):
+    """-> a to_survey function: the ensemble's forecast restated for a survey question that asks for growth
+    annualized over five years, "between the beginning of 2025 and the beginning of 2030" (and of 2045 and
+    2050). Its resolution compounds the annual growth rates of 2025 to 2029 (and of 2045 to 2049): growth
+    from 2024's level to 2029's.
+
+    2030: the model's index (growth_key's level, `index_key`) is 1 in 2025, so that window's growth factor
+    is (1 + 2025's published growth) * the index in 2029, annualized. The step is increasing, so each
+    percentile of the index gives the same percentile of the window. Without 2025's figure it is left out.
+    2050 is approximate: the model's nearest window is 2046 to 2050, one year later than the survey's."""
+    def restate(r, ens, growth_2025):
+        out = {"2030": {}, "2050": {}, "growth_2025": growth_2025}
+        i2029, i2050 = r.years.index("2029"), r.years.index("2050")
+        for sc in r.scenarios:
+            by = ens.get(sc)
+            if not by:
+                continue
+            if growth_2025 is not None:
+                window = [None if g is None else (((1 + growth_2025 / 100) * g) ** (1 / 5) - 1) * 100
+                          for g in by[index_key][i2029]]
+                out["2030"][sc] = r.survey_cell(window)
+            out["2050"][sc] = r.survey_cell(by[growth_key][i2050])
+        return out
+    return restate
+
+
+class Measure(NamedTuple):
+    """What the bars in "How it's built" show for each part."""
+    id: str
+    key: str                    # the simulation's outcome with one value per part
+    label: str
+    unit: str                   # "% per year", "%" or "pp"
+    about: str                  # one sentence above the bars
+    decimals: int = 1
+    signed: bool = False        # shown with its sign: a part of a total, which can be negative
+    extra: dict = {}            # {extra row id: the simulation's outcome for that row}
+
+
+class Outcome(NamedTuple):
+    """How a question's detailed forecast is built, and what its dialog shows."""
+    key: str                            # the simulation's outcome the card draws
+    axis: str                           # what the parts are: components.json's "industries" or "occupations"
+    measures: tuple
+    extra_rows: dict = {}               # {row id: its name}: parts besides the industries or occupations
+    members: Callable | None = None     # spec -> the positions of the parts shown; all of them when None
+    item_block: str | None = None       # the rationale block written once per part and scenario
+    general_blocks: tuple = ()          # the rationale blocks written once per scenario
+    diagram: tuple = ()                 # the outcomes whose medians the diagram shows
+    to_survey: Callable | None = None   # (reader, ensemble, the record's 2025 value) -> the survey's cells
+    survey_note: str | None = None      # how the survey's question differs from this one
+
+
+def _private_nonfarm(spec):
+    return [k for k, keep in enumerate(M.private_nonfarm(spec)) if keep]
+
+
+def _job_group(gid):
+    return lambda spec: next(idx for g, idx in M.job_groups(spec) if g["id"] == gid)
+
+
+# components.json's aggregates.job_groups, in its order: the BLS's high-level occupation groups.
+JOB_GROUPS = ("management_professional", "service", "sales_office", "construction_maintenance", "production_transport")
+JANUARY = "The experts were asked for the rate in January. This forecast is the average over the year."
+
+# The outcomes the page can show: question id -> how its `detailed` field is made.
+OUTCOMES = {
+    "gdp_growth": Outcome(
+        "gdp_growth", "industries", (
+            Measure("growth", "sector_growth", "Industry growth", "% per year",
+                    "Each industry's growth in real value added."),
+            Measure("contribution", "sector_contribution", "Contribution to GDP growth", "pp",
+                    "How many percentage points of GDP growth each industry accounts for.", 2, True)),
+        item_block="output", diagram=("gdp_index", "nominal_gdp"), to_survey=windows("gdp_growth", "gdp_index")),
+    "unemployment_rate": Outcome(
+        "unemployment_rate", "occupations", (
+            Measure("contribution", "occupation_unemployment_contribution", "Share of the labor force", "pp",
+                    "Each group's unemployed as a share of the whole labor force. They add up to the unemployment rate.",
+                    2, extra={"unattached": "unattached_unemployment"}),
+            Measure("rate", "occupation_unemployment", "Group's own rate", "%",
+                    "Each group's unemployed as a share of the group's labor force.")),
+        extra_rows={"unattached": "No previous occupation"}, item_block="automation", general_blocks=("labor",),
+        diagram=("employment", "unemployed", "labor_force"), survey_note=JANUARY),
+    "participation_rate": Outcome(
+        "lfpr", "industries", (
+            Measure("share", "sector_employment_pop", "Share of the population", "pp",
+                    "Each industry's employed, and the unemployed, as a share of the population aged 16 and over. "
+                    "They add up to the participation rate.", 2, extra={"unemployed": "unemployed_pop"}),),
+        extra_rows={"unemployed": "Unemployed"}, item_block="output", general_blocks=("labor",),
+        diagram=("employment", "labor_force", "in.Pop"), survey_note=JANUARY.replace("rate", "participation rate")),
+    "labor_productivity_growth": Outcome(
+        "lp_growth_pnf", "industries", (
+            Measure("growth", "sector_lp_growth", "Industry productivity growth", "% per year",
+                    "Each industry's growth in real value added per hour worked."),
+            Measure("contribution", "sector_lp_contribution", "Contribution", "pp",
+                    "How many percentage points of productivity growth each industry's own productivity growth accounts "
+                    "for. Reallocation is the rest: hours moving between industries with different output per hour.",
+                    2, True, extra={"reallocation": "lp_reallocation"})),
+        extra_rows={"reallocation": "Reallocation between industries"}, members=_private_nonfarm, item_block="output",
+        diagram=("pnf_output_index", "pnf_hours", "pnf_lp_index"), to_survey=windows("lp_growth_pnf", "pnf_lp_index"),
+        survey_note="The survey asks about the BLS's nonfarm business sector, which is close to these industries, "
+                    "from fourth quarter to fourth quarter."),
+    "tfp_growth": Outcome(
+        "tfp_growth_pnf", "industries", (
+            Measure("growth", "sector_tfp_growth", "Industry TFP growth", "% per year",
+                    "Each industry's output growth beyond what its growth in capital and hours explains."),
+            Measure("contribution", "sector_tfp_contribution", "Contribution", "pp",
+                    "How many percentage points of TFP growth each industry accounts for. They add up to TFP growth.",
+                    2, True)),
+        members=_private_nonfarm, item_block="output", general_blocks=("capital",),
+        diagram=("pnf_output_index", "pnf_hours", "pnf_tfp_index"), to_survey=windows("tfp_growth_pnf", "pnf_tfp_index"),
+        survey_note="The survey's TFP counts an hour of more skilled work as more labor, so it grows a little more "
+                    "slowly than this measure."),
+    "labor_share_gdp": Outcome(
+        "labor_share", "industries", (
+            Measure("share", "in.lambda", "Industry labor share", "%",
+                    "Each industry's compensation of employees as a share of its value added."),
+            Measure("contribution", "sector_labor_share_contribution", "Contribution", "pp",
+                    "Each industry's labor share times its share of GDP. They add up to the labor share.", 2)),
+        general_blocks=("capital",), diagram=("nominal_gdp",),
+        survey_note="The experts were asked about the nonfarm business sector's labor share, which counts part of "
+                    "self-employment income as labor income. It is about 5 points higher than this measure."),
+    **{f"jobs_{gid}": Outcome(
+        f"jobs.{gid}", "occupations", (
+            Measure("share", "occupation_employment_lf", "Share of the labor force", "pp",
+                    "Each occupation group's employed as a share of the labor force. They add up to the total.", 2),),
+        members=_job_group(gid), item_block="automation", general_blocks=("labor",),
+        diagram=("employment", "labor_force"),
+        survey_note="The experts were asked about three job categories defined by industry, not by occupation.")
+       for gid in JOB_GROUPS},
+}
+
+
+def forecast(question, sim, rows=(), history=(), horizons=None):
+    """A question id, one simulation summary (run_id, summary) and its run's rows -> the question's `detailed`
+    field (module docstring). None when the simulation is older than the outcome: simulating it again adds it.
     history: the question's annual record [(date, value)]; its 2025 point restates the forecast for
     the survey's 2030 window. horizons: the question's dates, which must be the model's."""
+    o = OUTCOMES[question]
     run_id, s = sim
     spec = M.load()
     r = _Reader(s)
@@ -136,67 +282,48 @@ def gdp(sim, rows=(), history=(), horizons=None):
         raise ValueError(f"the composed instrument's years {years} are not the question's {list(horizons)}")
     summaries = s["summaries"]
     ens = summaries.get("ensemble") or {}
-    industries = [i["id"] for i in spec["industries"]]
+    needed = {o.key, *o.diagram, *(m.key for m in o.measures), *(k for m in o.measures for k in m.extra.values())}
+    missing = sorted(needed - set(ens.get(M.UNCONDITIONAL) or {}))
+    if missing:
+        print(f"{question}: the simulation of {run_id} has no {', '.join(missing)}: "
+              f"simulate it again (python3 -m eeai simulate {run_id})")
+        return None
+    parts = spec[o.axis]
+    shown = list(o.members(spec) if o.members else range(len(parts)))
+    items = ([{"id": parts[k]["id"], "name": parts[k]["name"]} for k in shown]
+             + [{"id": rid, "name": name, "extra": True} for rid, name in o.extra_rows.items()])
 
-    def sector(per_scenario, full):
-        """{scenario: {"growth"|"contribution": [per industry: [per year: a cell, or the median]]}}."""
+    def breakdown(per_scenario, full):
+        """{scenario: {measure: [per part: [per date: a cell, or the median]]}}; an extra row a measure
+        lacks is [None, ...]."""
+        value = r.survey_cell if full else (lambda c: _num((r.survey_cell(c) or {}).get("p50")))
         out = {}
         for sc in r.scenarios:
             got = per_scenario.get(sc)
-            if not got:
-                continue
-            out[sc] = {name: [[(r.survey_cell(cell) if full else _num((r.survey_cell(cell) or {}).get("p50")))
-                               for cell in rows[1:]] for rows in got[outcome]]
-                       for name, outcome in (("growth", "sector_growth"), ("contribution", "sector_contribution"))}
+            if got:
+                out[sc] = {m.id: [[value(c) for c in got[m.key][k][1:]] for k in shown]
+                           + [[value(c) for c in got[m.extra[rid]][1:]] if rid in m.extra else [None] * len(years)
+                              for rid in o.extra_rows]
+                           for m in o.measures}
         return out
 
+    per_item, general = _rationales(rows, o.item_block, {i["id"] for i in items}, o.general_blocks)
     return {
         "run_id": run_id, "date": s["run_date"], "synthetic": bool(s.get("synthetic")),
         "models": s["systems"], "skipped": s.get("skipped") or {}, "worlds": s["worlds"], "years": years,
-        "industries": [{"id": i["id"], "name": i["name"]} for i in spec["industries"]],
-        "ensemble": r.by_date(ens, "gdp_growth"),
-        "by_model": {label: r.by_date(summaries[label], "gdp_growth") for label in s["systems"]},
-        "sectors": {"ensemble": sector(ens, True),
-                    "models": {label: sector(summaries[label], False) for label in s["systems"]}},
-        # Medians, one per year with 2025 first (the real GDP index is 1 then; nominal GDP is the record's).
-        "diagram": {sc: {"gdp_index": [_num(r.at(c, 50)) for c in by["gdp_index"]],
-                         "nominal_gdp": [_num(r.at(c, 50), 2) for c in by["nominal_gdp"]]}
-                    for sc, by in ens.items()},
-        "rationales": _rationales(rows, set(industries)),
+        "axis": o.axis, "items": items,
+        # How many industries and occupation groups the model has, for the diagram's boxes.
+        "counts": {"industries": len(spec["industries"]), "occupations": len(spec["occupations"])},
+        "measures": [{k: getattr(m, k) for k in ("id", "label", "unit", "about", "decimals", "signed")}
+                     for m in o.measures],
+        "ensemble": r.by_date(ens, o.key),
+        "by_model": {label: r.by_date(summaries[label], o.key) for label in s["systems"]},
+        "breakdown": {"ensemble": breakdown(ens, True),
+                      "models": {label: breakdown(summaries[label], False) for label in s["systems"]}},
+        # Medians, one per year with 2025 first.
+        "diagram": {sc: {k: [_num(r.at(c, 50)) for c in by[k]] for k in o.diagram} for sc, by in ens.items()},
+        "rationales": per_item, "general_rationales": general,
         "probabilities": s.get("probabilities") or {},
-        "human": human_windows(r, ens, dict(history).get("2025-01-01")),
+        "human": o.to_survey(r, ens, dict(history).get("2025-01-01")) if o.to_survey else None,
+        "survey_note": o.survey_note,
     }
-
-
-# The outcomes the page can show: question id -> how its `detailed` field is made.
-OUTCOMES = {"gdp_growth": gdp}
-
-
-def forecast(question, sim, rows=(), history=(), horizons=None):
-    return OUTCOMES[question](sim, rows, history, horizons)
-
-
-def human_windows(r, ens, growth_2025):
-    """The ensemble's forecast restated for the human survey's GDP question, for each scenario.
-
-    The experts were asked for real GDP growth annualized over five years, "between the beginning
-    of 2025 and the beginning of 2030" (and of 2045 and 2050). Its resolution compounds the annual
-    growth rates of 2025 to 2029 (and of 2045 to 2049): growth from 2024's level to 2029's.
-
-    2030 is exact: the model's real GDP index G is 1 in 2025, so that window's growth factor is
-    (1 + 2025's published growth) * G in 2029, annualized. The step is increasing, so each
-    percentile of G gives the same percentile of the window. Without 2025's figure it is left out.
-    2050 is approximate: the model's nearest window is 2046 to 2050, one year later than the survey's.
-    """
-    out = {"2030": {}, "2050": {}, "growth_2025": growth_2025}
-    i2029, i2050 = r.years.index("2029"), r.years.index("2050")
-    for sc in r.scenarios:
-        by = ens.get(sc)
-        if not by:
-            continue
-        if growth_2025 is not None:
-            window = [None if g is None else (((1 + growth_2025 / 100) * g) ** (1 / 5) - 1) * 100
-                      for g in by["gdp_index"][i2029]]
-            out["2030"][sc] = r.survey_cell(window)
-        out["2050"][sc] = r.survey_cell(by["gdp_growth"][i2050])
-    return out

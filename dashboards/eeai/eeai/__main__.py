@@ -148,7 +148,7 @@ def main(argv=None):
         q = next((q for q in S.load()["questions"] if q["id"] == args.question), None)
         if not q or q["resolver"] != "fred":
             ap.error("replay requires an automated economic question")
-        periods = resolve.dates(q["resolution"]["method"], args.year)
+        periods = resolve.dates(q["resolution"], args.year)
         day = args.as_of.isoformat()
         got = [] if args.history else None
         if day >= periods[0]:

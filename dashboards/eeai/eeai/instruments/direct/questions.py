@@ -1,4 +1,4 @@
-"""The direct instrument's question set (questions.json, from eeai/make_questions.py) and what it asks for."""
+"""The direct instrument's question set (questions.json, edited by hand) and what it asks for."""
 import json
 
 from ...config import QUESTIONS
@@ -82,5 +82,8 @@ def resolution_text(rule):
         "employment_share": "Divide the sum of the January payroll counts by the January civilian labor force.",
         "anchored_index": "Scale the horizon year's Q1 index to the survey's Q1 2023 labor share.",
         "income_2023_dollars": "Use the horizon income year and convert the release to 2023 dollars using the 2023 nominal-to-real income ratio.",
+        "annual_ratio": "Divide the horizon year's average of the first series by its average of the second, as a percent.",
+        "annual_index_growth": "Use the growth of the index's average over the horizon year from its average over the year before; from 2035 on, the average annual growth over the five years ending in the horizon year.",
     }
-    return descriptions[method] + " Use the first FRED vintage containing all required inputs."
+    added = " Add the second series' rate to each year's rate." if rule.get("add") else ""
+    return descriptions[method] + added + " Use the first FRED vintage containing all required inputs."

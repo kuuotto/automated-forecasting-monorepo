@@ -25,8 +25,24 @@ RETRY_DELAYS = (2, 6, 18)
 TRANSIENT_HTTP = {429, 500, 502, 503, 504}
 
 
-def dates(method, year):
-    """The FRED observation dates a horizon year's outcome is computed from."""
+def _in_year(rule, year):
+    """A monthly or quarterly series' observation dates in one year, less the months never collected
+    (`absent`: the CPS has no October 2025, so that year's average is over 11 months, as the BLS's is)."""
+    months = range(1, 13) if rule.get("frequency", "monthly") == "monthly" else (1, 4, 7, 10)
+    absent = set(rule.get("absent") or ())
+    return [d for d in (f"{year}-{m:02d}-01" for m in months) if d not in absent]
+
+
+def _first_year(year):
+    """The year a growth rate to `year` starts from: the year before, then five years before after 2030."""
+    return year - 1 if year <= SINGLE_YEARS_THROUGH else year - 5
+
+
+def dates(rule, year):
+    """The FRED observation dates a horizon year's outcome is computed from. rule: a resolution rule, or
+    the name of its method (enough for a method that reads one observation a year)."""
+    rule = {"method": rule} if isinstance(rule, str) else rule
+    method = rule["method"]
     if method in ("january", "employment_share", "income_2023_dollars", "anchored_index"):
         return [f"{year}-01-01"]
     if method == "q4_five_year_growth":
@@ -36,13 +52,22 @@ def dates(method, year):
     if method == "annual_growth":
         first = year if year <= SINGLE_YEARS_THROUGH else year - 4
         return [f"{y}-01-01" for y in range(first, year + 1)]
+    if method == "annual_ratio":
+        return _in_year(rule, year)
+    if method == "annual_index_growth":
+        return _in_year(rule, _first_year(year)) + _in_year(rule, year)
     raise ValueError(f"Unknown resolution method {method}")
 
 
-def history_dates(method, year):
+def history_dates(rule, year):
     """The observation dates a year's point on the chart is computed from. The
-    same as the outcome's, except that an annual series charts every single year."""
-    return [f"{year}-01-01"] if method == "annual_growth" else dates(method, year)
+    same as the outcome's, except that a growth series charts every single year."""
+    rule = {"method": rule} if isinstance(rule, str) else rule
+    if rule["method"] == "annual_growth":
+        return [f"{year}-01-01"]
+    if rule["method"] == "annual_index_growth":
+        return _in_year(rule, year - 1) + _in_year(rule, year)
+    return dates(rule, year)
 
 
 def fetch(series, periods, as_of, *, latest=False, since=None):
@@ -86,8 +111,12 @@ def fetch(series, periods, as_of, *, latest=False, since=None):
 def source_ids(rule):
     if rule["method"] == "employment_share":
         return [*rule["numerators"], rule["denominator"]]
+    if rule["method"] == "annual_ratio":
+        return [rule["numerator"], rule["denominator"]]
     if rule["method"] == "income_2023_dollars":
         return [rule["series"], rule["nominal"]]
+    if rule.get("add"):
+        return [rule["series"], rule["add"]]
     return [rule["series"]]
 
 
@@ -109,14 +138,32 @@ def calculate(rule, values, periods):
         if min(counts) < 0 or denominator <= 0:
             raise ValueError("Invalid employment or labor force count")
         return 100 * sum(counts) / denominator
+    if method == "annual_ratio":
+        # The ratio of the year's averages, as the BLS computes an annual rate from monthly levels.
+        num, den = (sum(values[rule[k]][p] for p in periods) / len(periods) for k in ("numerator", "denominator"))
+        if num < 0 or den <= 0:
+            raise ValueError("Invalid level in an annual ratio")
+        return 100 * num / den
     observation = values[rule["series"]]
+    if method == "annual_index_growth":
+        # The growth of the year's average index over the first year's, annualized.
+        years = sorted({p[:4] for p in periods})
+        first, last = years[0], years[-1]
+        in_year = lambda year: [observation[p] for p in periods if p.startswith(year)]
+        a, b = (sum(v) / len(v) for v in (in_year(first), in_year(last)))
+        if a <= 0 or b <= 0:
+            raise ValueError("Invalid index level")
+        return 100 * ((b / a) ** (1 / (int(last) - int(first))) - 1)
     if method in ("five_year_growth", "q4_five_year_growth", "annual_growth"):
-        if min(observation.values()) < -100:
+        # A second series' rate is added to each year's (TFP's labor composition contribution).
+        added = values[rule["add"]] if rule.get("add") else {}
+        rates = {p: observation[p] + added.get(p, 0.0) for p in periods}
+        if min(rates.values()) < -100:
             raise ValueError("Invalid annual growth rate")
         # The average annual rate over the periods: one year's own rate (as published), or five compounded.
         if len(periods) == 1:
-            return observation[periods[0]]
-        return 100 * (math.prod(1 + observation[p] / 100 for p in periods) ** (1 / len(periods)) - 1)
+            return rates[periods[0]]
+        return 100 * (math.prod(1 + rates[p] / 100 for p in periods) ** (1 / len(periods)) - 1)
     value = observation[periods[0]]
     if method == "anchored_index":
         return rule["anchor_percent"] * value / observation[rule["anchor_date"]]
@@ -188,14 +235,14 @@ class FredResolver:
         since = (date.fromisoformat(bookmark) - timedelta(days=1)).isoformat() if bookmark else None
         windows = {}
         for request in requests:
-            periods = dates(request.rule["method"], int(request.target.horizon))
+            periods = dates(request.rule, int(request.target.horizon))
             for key in source_ids(request.rule):
                 windows.setdefault(key, set()).update(input_dates(request.rule, key, periods))
         options = {"since": since} if since else {}
         evidence = {key: self.reader(key, sorted(periods), day, **options) for key, periods in windows.items()}
         observations = []
         for request in requests:
-            periods = dates(request.rule["method"], int(request.target.horizon))
+            periods = dates(request.rule, int(request.target.horizon))
             for outcome in outcome_history(request.params, periods, evidence, day):
                 vintage = outcome.pop("vintage")
                 if bookmark and vintage < bookmark:
